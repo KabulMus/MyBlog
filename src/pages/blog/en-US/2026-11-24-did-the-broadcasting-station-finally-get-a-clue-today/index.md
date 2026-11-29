@@ -1,0 +1,26 @@
+---
+layout: '../../../../layouts/Layout.astro'
+title: 'Did the radio station finally get a clue today?'
+date: '2026-11-24T15:46'
+draft: false
+ai: true
+category: ['essays']
+tags: ['note']
+warning: []
+---
+
+```music
+title: With Me
+artist: Zhou Shen
+cover: ../../2026-11-24-did-the-broadcasting-station-finally-get-a-clue-today/images/with-me.webp
+qqmusic: https://y.qq.com/n/ryqq_v2/songDetail/001xry3E1oVKTU
+wyy: https://music.163.com/#/song?id=1941629582
+applemusic: https://music.apple.com/us/song/1626059411
+spotify: https://open.spotify.com/track/0YXx1Min1Lwqy1SnIKMeP3
+```
+
+Whoa whoa whoa whoa whoa whoa whoa, the school radio station finally got a clue
+
+"With Me"!!! They played it twice!!
+
+*Like hearing celestial music, my ears are briefly enlightened*

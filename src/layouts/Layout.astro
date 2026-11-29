@@ -1,5 +1,6 @@
 ---
 import '../styles/main.css'
+import '../styles/music.css'
 // ⚠️ 打印样式必须排在 main.css 之后：同权重的规则靠源码顺序定输赢
 import '../styles/print.css'
 import LikeButton from '../components/LikeButton.astro';
@@ -1476,7 +1477,7 @@ function getLangSwitchHref(pathname: string) {
 		// 绘制颜色取自当前主题的 --text-main；主题切换（手动切换 / 跟随系统）会改 html[data-theme]，
 		// 这里用 MutationObserver 监听并在变化时用新主题色重绘。
 		async function initAbcScores() {
-			const hosts = Array.from(document.querySelectorAll<HTMLElement>('.abc-score'));
+			const hosts = Array.from(document.querySelectorAll<HTMLElement>('.abc-score:not([data-static])'));
 			if (!hosts.length) return;
 			// 先把源码读进 dataset（首次渲染后 <pre class="abc-source"> 会被 renderAbc 替换掉，重绘时改从 dataset 取）
 			hosts.forEach((host) => {
@@ -5171,7 +5172,7 @@ function getLangSwitchHref(pathname: string) {
 		}
 
 		async function initJianpuScores() {
-			const hosts = Array.from(document.querySelectorAll<HTMLElement>('.jianpu-score'));
+			const hosts = Array.from(document.querySelectorAll<HTMLElement>('.jianpu-score:not([data-static])'));
 			if (!hosts.length) return;
 			const mod: any = await import('simple-notation');
 			const SimpleNotation = mod.SimpleNotation || mod.default?.SimpleNotation;

@@ -28,7 +28,7 @@
 | 中文 | 英文 |
 | --- | --- |
 | 中国大陆 | Chinese mainland（**禁止**写成 mainland China） |
-| 周深 | Zhou Shen（昵称「深深」等 → Charlie(查理)） |
+| 周深 | Zhou Shen （昵称「深深」等 → Charlie(查理)） |
 | 初一 / 初二 / 初三 (年级, 不要与农历的初一初二混为一谈) | 7th / 8th / 9th grade |
 | 高一 / 高二 / 高三 | 10th / 11th / 12th grade |
 | 初中 | middle school |

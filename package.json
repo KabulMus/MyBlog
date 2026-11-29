@@ -8,7 +8,7 @@
   "scripts": {
     "dev": "astro dev",
     "predev": "node scripts/build-fonts.mjs && node scripts/build-inter-fonts.mjs",
-    "build": "astro build && node scripts/check-font-coverage.mjs && node scripts/prepare-pagefind.mjs",
+    "build": "astro build && node scripts/check-font-coverage.mjs && node scripts/prepare-pagefind.mjs && node scripts/inline-scores.mjs",
     "prebuild": "node scripts/build-fonts.mjs && node scripts/build-inter-fonts.mjs",
     "preview": "astro preview",
     "astro": "astro",
@@ -37,8 +37,10 @@
     "@tiptap/extension-list": "^3.31.3",
     "@tiptap/pm": "^3.31.3",
     "@tiptap/starter-kit": "^3.31.3",
+    "fontkit": "^3.0.0",
     "image-size": "^2.0.4",
     "pagefind": "^1.5.2",
+    "playwright": "^1.65.1",
     "tiptap-markdown": "^0.9.0"
   }
 }

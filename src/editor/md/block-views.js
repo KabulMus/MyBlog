@@ -178,6 +178,7 @@ const BADGE = {
 	math: { label: '公式块', color: 'purple' },
 	table: { label: '表格', color: 'cyan' },
 	image: { label: '图片', color: 'green' },
+	music: { label: '音乐卡片', color: 'rose' },
 	html: { label: '原始 HTML', color: 'red' },
 	raw: { label: '源码块', color: 'blue' },
 };
@@ -237,7 +238,58 @@ const SPECS = {
 		sameKey: (a, b) => jianpuKey(a) === jianpuKey(b),
 		stopAfter: null,
 	},
+	// 音乐卡片（remarkMusic 认的那几个键）：没有正文，头部填完就是全部内容
+	music: {
+		fields: [
+			['title', '歌名', '必填'],
+			['artist', '歌手', '可留空'],
+			['cover', '封面', '文章 images/ 下的路径'],
+			['qqmusic', 'QQ音乐', '分享链接'],
+			['wyy', '网易云', '分享链接'],
+			['applemusic', 'Apple Music', '分享链接'],
+			['spotify', 'Spotify', '分享链接'],
+		],
+		wide: ['title', 'cover', 'qqmusic', 'wyy', 'applemusic', 'spotify'],
+		placeholders: {
+			title: '曲名',
+			artist: '歌手',
+			cover: './images/xxx.webp',
+			qqmusic: 'songDetail/xxxxx',
+			wyy: '#/song?id=xxxxx',
+			applemusic: 'song/xxxxx',
+			spotify: 'track/xxxxx',
+		},
+		// 这一栏是图片路径 ⇒ 右侧挂一枚上传按钮（跟图片卡片「路径」那行同一个按钮）
+		uploadable: ['cover'],
+		lineRe: /^\s*(title|artist|cover|qqmusic|wyy|spotify|applemusic)\s*[:：]\s*(.*)$/i,
+		sameKey: (a, b) => a.toLowerCase() === b.toLowerCase(),
+		stopAfter: null,
+		noBody: true,
+		// 填的不是 http(s) 开头的就当 ID，自动补平台前缀
+		normalizeValue: (key, v) => {
+			const value = v.trim();
+			if (!value || /^https?:\/\//i.test(value)) return value;
+			const prefix = key === 'applemusic' ? MUSIC_APPLE_PREFIX() : MUSIC_PREFIXES[key];
+			if (!prefix) return value;
+			return prefix + value.replace(/^\/+/, '');
+		},
+	},
 };
+
+/**
+ * 音乐平台的固定链接头部（用户给的）：编辑器里只填后面的 ID / 路径，写回源码时自动拼上。
+ * Apple Music 分地区：中文稿子走 /cn/、英文稿子走 /us/（由当前文章路径决定，见 setMusicLang）。
+ */
+const MUSIC_PREFIXES = {
+	qqmusic: 'https://y.qq.com/n/ryqq_v2/songDetail/',
+	wyy: 'https://music.163.com/#/song?id=',
+	spotify: 'https://open.spotify.com/track/',
+};
+let musicLang = 'zh';
+export function setMusicLang(lang) {
+	musicLang = lang === 'en' ? 'en' : 'zh';
+}
+const MUSIC_APPLE_PREFIX = () => (musicLang === 'en' ? 'https://music.apple.com/us/song/' : 'https://music.apple.com/cn/song/');
 
 /** 简谱头部字段的单字母别名（与 abc 对齐）：`T:` = `title:`、`C:` = `composer:` … */
 const JIANPU_HEAD_ALIAS = { t: 'title', c: 'composer', k: 'key', m: 'beat', l: 'len', q: 'tempo', w: 'lyric' };
@@ -535,8 +587,8 @@ export function createBlockNodeView({ node: initialNode, getPos, editor }) {
 	// ── 围栏卡片（代码块 / abc / 简谱共用）──────────────────────
 	function renderFence(source) {
 		const { open, lang, body, close } = splitFence(source);
-		const spec = /^(jianpu|jp)$/i.test(lang) ? SPECS.jianpu : /^abc/i.test(lang) ? SPECS.abc : null;
-		const meta = spec === SPECS.jianpu ? BADGE.jianpu : spec ? BADGE.abc : BADGE.code;
+		const spec = /^(jianpu|jp)$/i.test(lang) ? SPECS.jianpu : /^abc/i.test(lang) ? SPECS.abc : /^music$/i.test(lang) ? SPECS.music : null;
+		const meta = spec === SPECS.jianpu ? BADGE.jianpu : spec === SPECS.abc ? BADGE.abc : spec === SPECS.music ? BADGE.music : BADGE.code;
 		makeHead(spec || !lang ? meta.label : meta.label + ' · ' + lang, meta.color);
 
 		const { rows, gap, score } = splitHeader(body, spec);
@@ -587,9 +639,11 @@ export function createBlockNodeView({ node: initialNode, getPos, editor }) {
 				const row = rows.find((r) => spec.sameKey(r.key, key));
 				const setValue = (v) => {
 					const entry = entryOf(key);
-					entry.value = v;
+					// 音乐卡片那几栏支持「只填 ID」：交给 spec 拼前缀（其他块没有这个钩子，原样用）
+					const value = spec.normalizeValue ? spec.normalizeValue(key, v) : v;
+					entry.value = value;
 					// 清空 = 这一行不写（"用不着的参数就留空嘛"）；原样没动过的行连 raw 都不换
-					entry.raw = v === '' ? null : `${entry.key}: ${v}`;
+					entry.raw = value === '' ? null : `${entry.key}: ${value}`;
 					rebuild();
 				};
 				// 「默认时值」这类值域固定的字段用下拉框（表在 spec.selects 里），其余仍是输入框。
@@ -599,6 +653,35 @@ export function createBlockNodeView({ node: initialNode, getPos, editor }) {
 					? makeSelect(row ? row.value : '', opts, setValue, tip)
 					: makeField(row ? row.value : '', spec.placeholders?.[key] ?? key, setValue, 'md-cell-input', tip);
 				cell.append(name, input);
+				if (spec.uploadable && spec.uploadable.includes(key)) {
+					const file = h('input', 'md-upload-file');
+					file.type = 'file';
+					file.accept = 'image/*';
+					file.hidden = true;
+					const uploadBtn = h('button', 'md-field-btn');
+					uploadBtn.type = 'button';
+					uploadBtn.setAttribute('aria-label', '上传图片');
+					uploadBtn.innerHTML = UPLOAD_ICON;
+					uploadBtn.addEventListener('click', () => file.click());
+					file.addEventListener('change', async () => {
+						const picked = file.files?.[0];
+						file.value = ''; // 清掉才能「同一个文件再选一次也触发 change」
+						if (!picked) return;
+						try {
+							const name = await requestImageName(picked.name);
+							if (name === null) return;
+							tellEditor('图片转码上传中…');
+							const out = await uploadImage(picked, name);
+							input.value = out.url;
+							// 走一遍输入框自己的回调：值 / 源码都在那一处更新
+							input.dispatchEvent(new Event('input', { bubbles: true }));
+							tellEditor(`已上传 ${out.url}（${Math.max(1, Math.round(Number(out.bytes ?? 0) / 1024))} KB）`);
+						} catch (err) {
+							tellEditor('图片上传失败：' + String(err?.message ?? err), 'err');
+						}
+					});
+					cell.append(uploadBtn, file);
+				}
 				grid.append(cell);
 			}
 			fields.append(grid);
@@ -648,7 +731,7 @@ export function createBlockNodeView({ node: initialNode, getPos, editor }) {
 			bodyHost.append(fields);
 		}
 
-		scoreArea = makeArea(bodyHost, score.join('\n'), () => rebuild(), 'md-input md-input--score');
+		scoreArea = spec?.noBody ? null : makeArea(bodyHost, score.join('\n'), () => rebuild(), 'md-input md-input--score');
 	}
 
 	// ── 图片卡片 ────────────────────────────────────────────

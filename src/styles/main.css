@@ -2283,23 +2283,12 @@ html[lang='zh-CN'] .post-nav-link.is-disabled .post-nav-title {
     transition: all 0.2s ease;
 }
 
-/* Previous：中文两端对齐（尾行左对齐），英文左对齐 */
+/* Previous：整行左对齐；Next：整行右对齐（中英文页面一样） */
 .post-nav-link.prev .post-nav-title {
-    text-align: justify;
-    text-align-last: left;
-}
-
-html[lang='en-US'] .post-nav-link.prev .post-nav-title {
     text-align: left;
 }
 
-/* Next：中文两端对齐（尾行右对齐），英文右对齐 */
 .post-nav-link.next .post-nav-title {
-    text-align: justify;
-    text-align-last: right;
-}
-
-html[lang='en-US'] .post-nav-link.next .post-nav-title {
     text-align: right;
 }
 
@@ -3109,7 +3098,7 @@ html[lang='en-US'] .post-title-link {
 
 .tag-filter-btn {
     position: relative;
-    isolation: isolate; /* ::before/::after 的负 z-index 只在本按钮内生效 */
+    isolation: isolate; /* 淡染层 ::after 的负 z-index 只在本按钮内生效 */
     display: inline-flex;
     align-items: center;
     padding: 4px 10px;
@@ -3125,27 +3114,24 @@ html[lang='en-US'] .post-title-link {
     user-select: none;
 }
 
-/* ⚠️ 半透明淡染**不能**写在 background 上：页面背景有线稿图案（.bg-doodle 的 mask），
-   半透明底会让图案透进按钮里。改成两层叠层 —— ::before 垫一层不透明的 --card-bg，
-   ::after 才是那层淡染，两层一起淡入淡出（opacity 可插值，background 从 none 切到颜色会瞬跳）。 */
-.tag-filter-btn::before,
+/* 淡染层：半透明灰垫在文字下面，页面底色照旧透出来（跟 MyWebsite 的 milestone-year-btn 一致）。
+   用伪元素 + opacity 而不是直接改 background：none → 颜色会瞬跳，opacity 可插值。 */
 .tag-filter-btn::after {
     content: '';
     position: absolute;
     inset: 0;
     border-radius: inherit;
+    z-index: -1;
+    background: var(--color-gray-bg);
     opacity: 0;
     transition: opacity 0.2s ease;
 }
-.tag-filter-btn::before { z-index: -2; background: var(--card-bg); }
-.tag-filter-btn::after { z-index: -1; background: var(--color-gray-bg); }
 
 @media (hover: hover) and (pointer: fine) {
     .tag-filter-btn:hover {
         color: var(--text-main);
     }
 
-    .tag-filter-btn:hover::before,
     .tag-filter-btn:hover::after {
         opacity: 1;
     }
@@ -3155,7 +3141,6 @@ html[lang='en-US'] .post-title-link {
     color: var(--text-main) !important;
 }
 
-.tag-filter-btn.active::before,
 .tag-filter-btn.active::after {
     opacity: 1;
 }
@@ -3734,6 +3719,46 @@ html[lang='zh-CN'] .cat-filter-btn {
     height: auto;
     flex: none;
 }
+
+/* ==========================================================================
+   🖨️ 构建时内联的两版谱面（scripts/inline-scores.mjs 写入 dist）
+   宽版按 736 排（正文容器最大宽），窄版按 500（五线谱）/ 550（简谱）排；
+   两版都随容器等比缩放，断点处切换。
+   ⚠️ 断点判的是**谱面容器**的宽度，不是视口 ⇒ 用容器查询（.abc-score / .jianpu-score 自己是容器）。
+   ========================================================================== */
+.abc-score,
+.jianpu-score {
+    container-type: inline-size;
+}
+.score-static-wide,
+.score-static-narrow {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    /* SVG 里的线条用 currentColor 画（构建时烤的是亮色，靠这里跟着主题变） */
+    color: var(--text-main);
+}
+.score-static-wide > svg,
+.score-static-narrow > svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-width: 100%;
+}
+.score-static-narrow {
+    display: none;
+}
+@container (max-width: 500px) {
+    .abc-score .score-static-wide { display: none; }
+    .abc-score .score-static-narrow { display: block; }
+}
+@container (max-width: 550px) {
+    .jianpu-score .score-static-wide { display: none; }
+    .jianpu-score .score-static-narrow { display: block; }
+}
+/* 谱面颜色不用另做处理：SVG 里的字形本来就是 fill="black" / stroke="black"，站点 CSS 的
+   `.jianpu-score svg [fill='black']`、`.abc-score` 那套属性选择器会把它们换成 var(--text-main)，
+   暗色下自动变浅。⚠️ 千万别再加 `filter: invert(1)` —— 那会把已经变白的字再反成黑色。 */
 /* 关闭 abcjs 默认的「音符点选高亮/拖拽」交互（那套是给编辑器/播放联动用的，静态阅读用不上）。
    ① pointer-events:none → 鼠标点/拖不再高亮音符；
    ② user-select:none → 整块谱面（含标题 / 作曲 / 房子序号）**不可选中**；pointer-events 只管鼠标命中，

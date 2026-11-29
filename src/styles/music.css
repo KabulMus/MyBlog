@@ -1,0 +1,218 @@
+/* ==========================================================================
+   🎵 音乐卡片（```music 围栏 → .music-card，见 astro.config.mjs 的 remarkMusic）
+   左封面 + 右侧「歌名 / 歌手 / 平台图标」，跟站内卡片同一套变量；
+   「原文」那种细边窄条的语言不用，这里就是一整块卡。
+   ========================================================================== */
+
+:root {
+    /* 平台按钮描边：比 --item-border 深一档，胶囊形的边才看得清 */
+    --music-link-border: rgba(0, 0, 0, 0.3);
+    /* 平台品牌色（hover 填充用，照搬 MyWebsite 的 channels 卡片） */
+    --music-brand-qq: #00eb81;
+    --music-brand-wyy: #dd001b;
+    --music-brand-spotify: #1ed760;
+}
+
+:root[data-theme='dark'] {
+    --music-link-border: rgba(255, 255, 255, 0.3);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) {
+        --music-link-border: rgba(255, 255, 255, 0.3);
+    }
+}
+
+.music-card {
+    position: relative;
+    container-type: inline-size; /* 水印字宽按卡片宽度插值 */
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin: 1.5rem 0;
+    padding: 14px;
+    background: var(--card-bg);
+    border: 1px solid var(--item-border);
+    border-radius: var(--card-radius);
+    box-shadow: var(--card-shadow);
+    overflow: hidden;
+    text-align: left; /* body 是 justify，卡片内的字一律左对齐（中英文页面都一样） */
+}
+/* 右下装饰字：字宽随卡片宽度线性插值，宽卡片 125%，收窄到 25% 为止
+   ⚠️ font-stretch 只吃百分比，得把长度除成无单位数再乘 1%（这样才能和 cqw 混算） */
+.music-watermark {
+    position: absolute;
+    z-index: 0;
+    right: -24px;
+    bottom: -20px;
+    font-family: var(--font-google-sans-flex), var(--font-inter), sans-serif;
+    font-stretch: clamp(25%, calc((24.63cqw - 48.9px) / 1px * 1%), 125%);
+    font-size: 8rem;
+    font-weight: 1000;
+    line-height: 1;
+    color: var(--text-sub);
+    opacity: 0.1;
+    pointer-events: none;
+    user-select: none;
+}
+/* 窄卡片放不下字，换成一个音符图标 */
+.music-watermark-mark {
+    display: none;
+    width: 8rem;
+    height: 8rem;
+}
+@container (max-width: 290px) {
+    .music-watermark-text {
+        display: none;
+    }
+    .music-watermark-mark {
+        display: block;
+    }
+}
+.music-cover {
+    position: relative;
+    z-index: 1;
+    flex: 0 0 auto;
+    width: 128px;
+    aspect-ratio: 1;
+    border-radius: calc(var(--card-radius) - 4px);
+    overflow: hidden;
+    border: 1px solid var(--item-border);
+}
+.music-cover img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    margin: 0;
+}
+.music-body {
+    position: relative;
+    z-index: 1;
+    flex: 1 1 auto;
+    min-width: 0;
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 4px;
+}
+.music-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.music-title {
+    font-weight: 700;
+    font-size: 1.4rem;
+    line-height: 1.3;
+    color: var(--text-main);
+}
+.music-artist {
+    font-size: 0.85rem;
+    color: var(--text-sub);
+}
+.music-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+}
+/* ⚠️ 权重得压过 `.typography-body a:not(.post-title-link)`（它把正文链接染成品牌蓝） */
+.typography-body .music-card .music-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 2rem;
+    padding: 0 0.6rem;
+    border: 1px solid var(--music-link-border);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text-main);
+    text-decoration: none;
+    transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+/* 平台图标：从 Icons 字体抽出来的纯 SVG，高度跟按钮走，宽度按字形比例自动 */
+.music-link svg.music-icon {
+    display: block;
+    height: 1.1rem;
+    width: auto;
+    fill: currentColor;
+}
+/* 没填链接的平台：图标照样显示，整块降透明度（描边跟着一起淡），不可点（输出的是 span 不是 a） */
+.typography-body .music-card .music-link.is-off {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+@media (hover: hover) and (pointer: fine) {
+    .typography-body .music-card a.music-link--qqmusic:hover {
+        background-color: var(--music-brand-qq);
+        border-color: var(--music-brand-qq);
+        color: #000;
+    }
+    .typography-body .music-card a.music-link--wyy:hover {
+        background-color: var(--music-brand-wyy);
+        border-color: var(--music-brand-wyy);
+        color: #fff;
+    }
+    .typography-body .music-card a.music-link--spotify:hover {
+        background-color: var(--music-brand-spotify);
+        border-color: var(--music-brand-spotify);
+        color: #000;
+    }
+    .typography-body .music-card a.music-link--applemusic:hover {
+        background-color: #000;
+        border-color: #000;
+        color: #fff;
+    }
+}
+/* Apple Music 是黑白配，暗底上黑白对调 */
+:root[data-theme='dark'] .typography-body .music-card a.music-link--applemusic:hover {
+    background-color: #fff;
+    border-color: #fff;
+    color: #000;
+}
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) .typography-body .music-card a.music-link--applemusic:hover {
+        background-color: #fff;
+        border-color: #fff;
+        color: #000;
+    }
+}
+/* 窄屏：封面与歌名/歌手一行，平台挪到下一行占满整宽，不再被封面挤在右侧 */
+@media (max-width: 500px) {
+    .music-card {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        grid-template-areas:
+            'cover meta'
+            'links links';
+        align-items: center;
+        column-gap: 14px;
+        row-gap: 12px;
+    }
+    .music-cover {
+        grid-area: cover;
+        width: 88px;
+    }
+    .music-body {
+        display: contents;
+    }
+    .music-meta {
+        grid-area: meta;
+    }
+    .music-links {
+        grid-area: links;
+        margin-top: 0;
+    }
+    /* 没有封面时只剩一列，否则左列宽度为 0 但仍会占掉一道列间距 */
+    .music-card:not(:has(.music-cover)) {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas:
+            'meta'
+            'links';
+    }
+}

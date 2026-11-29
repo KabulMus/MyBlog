@@ -623,6 +623,124 @@ function remarkScoreSwitch() {
   };
 }
 
+// 🎵 音乐卡片：```music 围栏 → .music-card
+// 字段（每行 `key: value`）：
+//   title / artist / cover（本地图，写 /images/xxx.webp）
+//   平台链接各占一个字段：qqmusic / wyy / spotify / applemusic，值就是链接；
+//   四个图标总是全排出来，填了链接的可点（main 色），没填的是 sub 色且不可点。
+// ⚠️ 图标是 scripts/build-music-icons.mjs 从 Icons 字体抽出的纯 SVG。
+// ⚠️ 卡片不进站内搜索索引（data-pagefind-ignore），但打印时照常显示。
+const MUSIC_PLATFORMS = {
+  qqmusic: { glyph: 'qqmusic', label: 'QQ音乐' },
+  wyy: { glyph: 'wyy', label: '网易云音乐' },
+  spotify: { glyph: 'spotify', label: 'Spotify' },
+  applemusic: { glyph: 'AppleMusic', label: 'Apple Music' },
+};
+const MUSIC_ORDER = ['qqmusic', 'wyy', 'applemusic', 'spotify'];
+function remarkMusic() {
+  const esc = (s) =>
+    String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // 图标路径由 scripts/build-music-icons.mjs 从 Icons 字体抽出（纯 SVG，不依赖字体连字）
+  const ICONS = JSON.parse(readFileSync(new URL('./src/generated/music-icons.json', import.meta.url), 'utf8'));
+  const iconSvg = (glyph) => {
+    const ic = ICONS[glyph];
+    if (!ic) return '';
+    return (
+      '<svg class="music-icon" viewBox="' + ic.viewBox + '" aria-hidden="true" focusable="false">' +
+      '<g transform="' + ic.transform + '"><path d="' + ic.d + '"/></g></svg>'
+    );
+  };
+  return (tree, file) => {
+    // 英文页把 Spotify / Apple 排在前面（英文读者习惯），中文页保持 QQ / 网易云 在前
+    const isEn = /[\\/]en-US[\\/]/.test(String((file && file.path) || ''));
+    const order = isEn ? ['spotify', 'applemusic', 'qqmusic', 'wyy'] : MUSIC_ORDER;
+    // Apple Music 会按浏览器的语言重定向：系统语言跟链接里的地区不一致时，专辑页会被甩到首页。
+    // 补一个 l 参数固定界面语言（地区路径不动），跳转就落在那首歌上了。
+    const withAppleLang = (href) => {
+      if (!/^https:\/\/(?:music|geo)\.apple\.com\//i.test(href)) return href;
+      try {
+        const u = new URL(href);
+        u.searchParams.set('l', isEn ? 'en-US' : 'zh-CN');
+        return u.toString();
+      } catch {
+        return href;
+      }
+    };
+    const children = tree.children;
+    for (let i = 0; i < children.length; i++) {
+      const n = children[i];
+      if (!n || n.type !== 'code' || n.lang !== 'music') continue;
+
+      const fields = {};
+      for (const line of String(n.value || '').split(/\r?\n/)) {
+        const m = /^\s*([A-Za-z]+)\s*[:：]\s*(.*)$/.exec(line);
+        if (!m) continue;
+        const key = m[1].toLowerCase();
+        const value = m[2].trim();
+        // 歌词已经去掉了：即使旧文章里还写着 lyrics，也直接忽略
+        if (!value || key === 'lyric' || key === 'lyrics') continue;
+        fields[key] = value;
+      }
+
+      // 封面：`./images/x.webp`（文章目录里的图）、`../../xxx/images/x.webp`（英文稿指向中文目录）、
+      // `/images/x.webp`（public 下）、以及 http(s) 外链；其他写法当没填
+      const coverRaw = String(fields.cover || '');
+      const cover =
+        /^https?:\/\//i.test(coverRaw) || /^(?:\/|\.{1,2}\/|\.{1,2}\/?images\/|images\/)/i.test(coverRaw)
+          ? coverRaw
+          : '';
+      const linksHtml = order.map((key) => {
+        const meta = MUSIC_PLATFORMS[key];
+        const raw = /^https?:\/\//i.test(fields[key] || '') ? fields[key] : '';
+        const href = raw && key === 'applemusic' ? withAppleLang(raw) : raw;
+        if (!href) {
+          return '<span class="music-link music-link--' + key + ' is-off" aria-hidden="true">' + iconSvg(meta.glyph) + '</span>';
+        }
+        return (
+          '<a class="music-link music-link--' + key + '" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer" aria-label="' +
+          esc(meta.label) + '">' + iconSvg(meta.glyph) + '</a>'
+        );
+      }).join('');
+      // 封面走相对路径时必须交给 Astro 的图片管线（`./images/x.webp` 是文章目录里的源文件，
+      // 不在 public 下，浏览器直接按 URL 取会 404）⇒ 拆成「HTML 开头 + 真 image 节点 + HTML 结尾」，
+      // 中间那个 mdast image 会被 Astro 换成 /_image?...（构建时输出到 _astro/）。
+      const coverIsRelative = cover && !/^(?:https?:\/\/|\/)/i.test(cover);
+      // 卡片内部（封面与卡片外壳由下面按情况拼，这里只写「封面之后」的部分）
+      const innerHtml =
+        '<div class="music-body">' +
+        '<div class="music-meta">' +
+        '<div class="music-title">' + esc(fields.title || '') + '</div>' +
+        (fields.artist ? '<div class="music-artist">' + esc(fields.artist) + '</div>' : '') +
+        '</div>' +
+        '<div class="music-links">' + linksHtml + '</div>' +
+        '</div>' +
+        '<span class="music-watermark" aria-hidden="true">' +
+        '<span class="music-watermark-text">MUSIC</span>' +
+        '<svg class="music-watermark-mark" viewBox="0 0 48 48" fill="none">' +
+        '<path d="M24 6V35" stroke="currentColor" stroke-width="6" stroke-linecap="square" stroke-linejoin="miter"/>' +
+        '<path d="M10 36.04C10 33.2565 12.2565 31 15.04 31H24V36.96C24 39.7435 21.7435 42 18.96 42H15.04C12.2565 42 10 39.7435 10 36.96V36.04Z" fill="none" stroke="currentColor" stroke-width="6" stroke-linejoin="miter"/>' +
+        '<path fill-rule="evenodd" clip-rule="evenodd" d="M24 14.0664L36.8834 17.1215V9.01341L24 6.00002V14.0664Z" stroke="currentColor" stroke-width="6" stroke-linecap="square" stroke-linejoin="miter"/>' +
+        '</svg>' +
+        '</span>' +
+        '</div>';
+      const cardOpen = '<div class="music-card" data-pagefind-ignore>';
+      if (coverIsRelative) {
+        children.splice(
+          i,
+          1,
+          { type: 'html', value: cardOpen + '<div class="music-cover">' },
+          { type: 'image', url: cover, alt: '' },
+          { type: 'html', value: '</div>' + innerHtml }
+        );
+        i += 2;
+      } else {
+        const coverHtml = cover ? '<div class="music-cover"><img src="' + esc(cover) + '" alt="" loading="lazy" decoding="async"></div>' : '';
+        children[i] = { type: 'html', value: cardOpen + coverHtml + innerHtml };
+      }
+    }
+  };
+}
+
 // ⚡️ 本地博客编辑器（/admin）—— 两半，都只在 dev 下存在：
 //   ① blogEditor()：给 Astro 注入 /admin 路由（生产构建里没有这个页面）；
 //   ② blogEditorApi()：给 Vite dev server 挂一个文件读写接口（apply:'serve' ⇒ 构建时根本不加载），
@@ -1000,7 +1118,7 @@ export default defineConfig({
     // 中文两族通过 FontFaces 中的 Google Fonts CSS API <link> 加载，以避免将大量 unicode-range 规则内联进页面。
   ],
   markdown: {
-    remarkPlugins: [remarkFigure, remarkEmbed, remarkAbc, remarkJianpu, remarkScoreSwitch, remarkMath], // ⚡️ 图片尺寸/图注 + 视频短代码 + ABC 五线谱 + 简谱 + 「紧贴的两种记谱法合成切换器」+ 识别 $ $$ 语法
+    remarkPlugins: [remarkFigure, remarkEmbed, remarkAbc, remarkJianpu, remarkScoreSwitch, remarkMusic, remarkMath], // ⚡️ 图片尺寸/图注 + 视频短代码 + ABC 五线谱 + 简谱 + 「紧贴的两种记谱法合成切换器」+ 音乐卡片 + 识别 $ $$ 语法
     rehypePlugins: [rehypeKatex, rehypeSmartQuotesBody, rehypePunctFullWidth, rehypeLazyImages, rehypeWrapTables], // 正文图片默认懒加载；宽表格套横向滚动容器；独立题图由 Layout 提高优先级
     // ⚡️ 关闭内置 smartypants 的引号转换，改由 rehypeSmartQuotesBody 统一接管；
     //    保留破折号/省略号；backticks 也关闭（否则正文两个单引号 '' 会被合并成右双引号 ”）
