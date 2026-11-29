@@ -210,7 +210,19 @@ const main = async () => {
   }
 
   const { server, port } = await startServer(DIST);
-  const browser = await chromium.launch();
+  // ⚠️ CI（Cloudflare Pages 等）里没装 Playwright 浏览器是常态：这时跳过静态化，
+  //    页面照旧走客户端渲染，别让整个构建失败。
+  let browser;
+  try {
+    browser = await chromium.launch();
+  } catch (err) {
+    server.close();
+    console.warn('[inline-scores] 启动 Chromium 失败，跳过谱面静态化（页面会退回客户端渲染）。');
+    console.warn('  原因：' + String(err?.message ?? err).split('\n')[0]);
+    console.warn('  本机修复：npx playwright install chromium');
+    console.warn('  CI：在构建命令前加 npx playwright install chromium（需要系统库时加 --with-deps）');
+    return;
+  }
   let total = 0;
   try {
     for (const file of pages) {
