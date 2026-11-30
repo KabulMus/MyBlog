@@ -147,39 +147,47 @@
     opacity: 0.35;
     cursor: not-allowed;
 }
-@media (hover: hover) and (pointer: fine) {
-    .typography-body .music-card a.music-link--qqmusic:hover {
-        background-color: var(--music-brand-qq);
-        border-color: var(--music-brand-qq);
-        color: #000;
-    }
-    .typography-body .music-card a.music-link--wyy:hover {
-        background-color: var(--music-brand-wyy);
-        border-color: var(--music-brand-wyy);
-        color: #fff;
-    }
-    .typography-body .music-card a.music-link--spotify:hover {
-        background-color: var(--music-brand-spotify);
-        border-color: var(--music-brand-spotify);
-        color: #000;
-    }
-    .typography-body .music-card a.music-link--applemusic:hover {
-        background-color: #000;
-        border-color: #000;
-        color: #fff;
-    }
+/* 品牌底色存成变量，指针设备的 hover 跟触屏的按下共用同一套 */
+.typography-body .music-card .music-link--qqmusic {
+    --music-fill: var(--music-brand-qq);
+    --music-fill-fg: #000;
+}
+.typography-body .music-card .music-link--wyy {
+    --music-fill: var(--music-brand-wyy);
+    --music-fill-fg: #fff;
+}
+.typography-body .music-card .music-link--spotify {
+    --music-fill: var(--music-brand-spotify);
+    --music-fill-fg: #000;
+}
+.typography-body .music-card .music-link--applemusic {
+    --music-fill: #000;
+    --music-fill-fg: #fff;
 }
 /* Apple Music 是黑白配，暗底上黑白对调 */
-:root[data-theme='dark'] .typography-body .music-card a.music-link--applemusic:hover {
-    background-color: #fff;
-    border-color: #fff;
-    color: #000;
+:root[data-theme='dark'] .typography-body .music-card .music-link--applemusic {
+    --music-fill: #fff;
+    --music-fill-fg: #000;
 }
 @media (prefers-color-scheme: dark) {
-    :root:not([data-theme='light']) .typography-body .music-card a.music-link--applemusic:hover {
-        background-color: #fff;
-        border-color: #fff;
-        color: #000;
+    :root:not([data-theme='light']) .typography-body .music-card .music-link--applemusic {
+        --music-fill: #fff;
+        --music-fill-fg: #000;
+    }
+}
+@media (hover: hover) and (pointer: fine) {
+    .typography-body .music-card a.music-link:hover {
+        background-color: var(--music-fill);
+        border-color: var(--music-fill);
+        color: var(--music-fill-fg);
+    }
+}
+/* 触屏没有 hover，按下时给同样的底色 */
+@media (hover: none) {
+    .typography-body .music-card a.music-link:active {
+        background-color: var(--music-fill);
+        border-color: var(--music-fill);
+        color: var(--music-fill-fg);
     }
 }
 /* 窄屏：封面与歌名/歌手一行，平台挪到下一行占满整宽，不再被封面挤在右侧 */
