@@ -198,7 +198,7 @@ console.log(`📝 新文章（日期 ${dateStr}）\n`);
 const titleZh = (await rl.question('中文标题：')).trim();
 const titleEn = (await rl.question('英文标题：')).trim();
 const slug =
-  (await rl.question('URL 后缀（英文，回车自动按英文标题生成）：')).trim() ||
+  (await rl.question('URL后缀（英文，回车自动按英文标题生成）：')).trim() ||
   slugify(titleEn) ||
   'post';
 // —— 进阶版：分类、标签用方向键交互式多选 ——

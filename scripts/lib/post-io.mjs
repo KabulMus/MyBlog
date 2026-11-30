@@ -225,8 +225,10 @@ const IMAGE_EXT = new Set(['webp', 'png', 'jpg', 'jpeg', 'gif', 'avif']);
 
 /**
  * 存一张从编辑器粘贴/拖进来的图片。
- * ⚠️ 只允许落到当前文章的 `images/` 下：名字里的路径分隔符与奇怪字符一律清掉（防目录穿越），
- *    扩展名只放行图片类；重名**不覆盖**，改成 `-1`、`-2`…（二进制写坏了 git 里救不回来）。
+ * · 落在文章的 `images/` 下：名字里的路径分隔符与奇怪字符一律清掉（防目录穿越），
+ *   扩展名只放行图片类；重名**不覆盖**，改成 `-1`、`-2`…（二进制写坏了 git 里救不回来）。
+ * · 英文文章的配图写进**对应的中文那份**的 `images/`（两种语言共用一套，不在 en-US 里再建一份），
+ *   返回的 url 按当前文章目录算相对路径。
  */
 export function saveImage(name, buf, postPath) {
   if (!buf || !buf.length) throw new Error('图片内容为空');
@@ -234,7 +236,9 @@ export function saveImage(name, buf, postPath) {
   const postFile = resolvePostPath(postPath);
   if (postFile.split(sep).pop() !== 'index.md') throw new Error('图片必须关联到文章目录');
   if (!existsSync(postFile)) throw new Error('文章不存在：' + postPath);
-  const imageDir = join(dirname(postFile), 'images');
+  const postDir = dirname(postFile);
+  const pairDir = postDir.includes(`${sep}en-US${sep}`) ? postDir.replace(`${sep}en-US${sep}`, sep) : '';
+  const imageDir = join(pairDir && existsSync(join(pairDir, 'index.md')) ? pairDir : postDir, 'images');
   const raw = String(name || '');
   const ext = (raw.match(/\.([a-z0-9]+)$/i)?.[1] || 'webp').toLowerCase();
   const base =
@@ -249,7 +253,13 @@ export function saveImage(name, buf, postPath) {
   for (let n = 1; existsSync(join(imageDir, file)); n++) file = `${base}-${n}.${suffix}`;
   const imagePath = join(imageDir, file);
   writeFileSync(imagePath, buf);
-  return { file, url: './images/' + file, previewUrl: '/' + toPosix(relative('.', imagePath)), bytes: buf.length };
+  const rel = toPosix(relative(postDir, imagePath));
+  return {
+    file,
+    url: rel.startsWith('.') ? rel : './' + rel,
+    previewUrl: '/' + toPosix(relative('.', imagePath)),
+    bytes: buf.length,
+  };
 }
 
 // ── 新建文章 ────────────────────────────────────────────────

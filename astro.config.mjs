@@ -710,6 +710,7 @@ function remarkMusic() {
         '<div class="music-body">' +
         '<div class="music-meta">' +
         '<div class="music-title">' + esc(fields.title || '') + '</div>' +
+        (fields.translation ? '<div class="music-translation">' + esc(fields.translation) + '</div>' : '') +
         (fields.artist ? '<div class="music-artist">' + esc(fields.artist) + '</div>' : '') +
         '</div>' +
         '<div class="music-links">' + linksHtml + '</div>' +
@@ -738,6 +739,36 @@ function remarkMusic() {
         children[i] = { type: 'html', value: cardOpen + coverHtml + innerHtml };
       }
     }
+  };
+}
+
+// ⚡️ dev 下文章 / 配图变动不要推整页刷新：/admin 开着的时候，磁盘上的改动会把编辑器连未保存的修改一起刷掉。
+//    失效照旧走（预览 iframe 重新请求就是新内容），只把发出去的 full-reload 拦下来；浏览器等用户自己刷新。
+//    ⚠️ Astro 自己发的是 environment.hot.send，不走 server.ws.send，所以拦在 hot.send 这一层。
+function blogHoldReload() {
+  const inBlog = (file) => /[\\/]src[\\/]pages[\\/]blog[\\/]/.test(String(file ?? ''));
+  let hold = false;
+  return {
+    name: 'blog-hold-reload',
+    apply: 'serve',
+    configureServer(server) {
+      for (const environment of Object.values(server.environments ?? {})) {
+        const hot = environment.hot;
+        if (!hot?.send) continue;
+        const send = hot.send.bind(hot);
+        hot.send = (payload, ...rest) => {
+          if (hold && payload && payload.type === 'full-reload') return;
+          return send(payload, ...rest);
+        };
+      }
+    },
+    // 插件的 hotUpdate 先于 Astro 自己那条跑 ⇒ 在这里记下「这次改动来自文章」，刷新消息当场就能认出来
+    hotUpdate({ file }) {
+      hold = inBlog(file);
+      setTimeout(() => {
+        hold = false;
+      }, 0);
+    },
   };
 }
 
@@ -1130,7 +1161,7 @@ export default defineConfig({
     },
   },
   vite: {
-    plugins: [jianpuBravuraFont(), blogEditorApi(), inlineSvgMask()],
+    plugins: [jianpuBravuraFont(), blogEditorApi(), inlineSvgMask(), blogHoldReload()],
     server: {
       watch: {
         ignored: ['**/public/images/**'],

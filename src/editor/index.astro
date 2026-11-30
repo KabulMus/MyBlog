@@ -130,6 +130,11 @@ const editorConfig = {
 							<input id="fm-date" type="datetime-local" />
 						</span>
 					</div>
+					<!-- URL 后缀：目录名去掉日期前缀那一段，改它等于给文章目录改名（中英一起改） -->
+					<div class="fm-row">
+						<label for="fm-slug">URL后缀</label>
+						<input id="fm-slug" type="text" autocomplete="off" spellcheck="false" />
+					</div>
 					<!-- 「题图 / 标记 / 分类 / 标签 / 内容警告」：宽屏照旧一点没变——那盒 .fm-meta 在宽屏是
 					     display: contents，五组直接当这一行的子项排成五行（顺序也还是原来那个）；
 					     手机上并成**一个**下拉（触发器上写「更多」）—— 五行 ~160px 太占地方（用户要求）。
@@ -292,7 +297,7 @@ const editorConfig = {
 							<svg viewBox="0 0 15 15" fill="none" stroke="currentColor" stroke-width="1.25" stroke-miterlimit="10" aria-hidden="true"><path d="M7.5,1.41c.13,0,.24.09.27.21.1.38.22.75.38,1.11.4.94.96,1.76,1.66,2.46.7.7,1.52,1.26,2.46,1.66.36.15.73.28,1.11.38.12.03.21.14.21.27s-.09.24-.21.27c-.38.1-.75.22-1.11.38-.94.4-1.76.96-2.46,1.66-.7.7-1.26,1.52-1.66,2.46-.15.36-.28.73-.38,1.11-.03.12-.14.21-.27.21-.13,0-.24-.09-.27-.21-.1-.38-.22-.75-.38-1.11-.4-.94-.96-1.76-1.66-2.46-.7-.7-1.52-1.26-2.46-1.66-.36-.15-.73-.28-1.11-.38-.12-.03-.21-.14-.21-.27,0-.13.09-.24.21-.27.38-.1.75-.22,1.11-.38.94-.4,1.76-.96,2.46-1.66.7-.7,1.26-1.52,1.66-2.46.15-.36.28-.73.38-1.11.03-.12.14-.21.27-.21Z" /></svg>
 						</button>
 					</div>
-					<div class="fm-row"><label for="np-slug">URL 后缀</label><input id="np-slug" type="text" placeholder="留空按英文标题生成" /></div>
+					<div class="fm-row"><label for="np-slug">URL后缀</label><input id="np-slug" type="text" placeholder="留空按英文标题生成" /></div>
 					<div class="fm-row">
 						<label for="np-when">日期</label>
 						<span class="fm-date-wrap">
@@ -942,6 +947,65 @@ const editorConfig = {
 
 			titleInput.addEventListener('input', () => { frontmatter.title = titleInput.value; setDirty(true); });
 			dateInput.addEventListener('input', () => { frontmatter.date = dateInput.value; setDirty(true); });
+
+			// ── URL 后缀（文章目录名去掉日期前缀那一段）──────────────────
+			// 改它 = 给目录改名：走 /move-post，中英两份一起改，正文里的图片引用由 Node 侧重写。
+			const slugInput = el<HTMLInputElement>('fm-slug');
+			const slugOfPath = (path: string) =>
+				(path.split('/').slice(-2, -1)[0] ?? '').replace(/^\d{4}-\d{2}-\d{2}-/, '');
+			slugInput.addEventListener('change', () => void renameSlug());
+
+			async function renameSlug() {
+				if (!current) return;
+				const path = current.path;
+				const dir = path.split('/').slice(-2, -1)[0] ?? '';
+				const prefix = /^\d{4}-\d{2}-\d{2}-/.exec(dir)?.[0] ?? '';
+				const slug = slugInput.value.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+				const nextDir = prefix + slug;
+				if (!slug || nextDir === dir) {
+					slugInput.value = dir.slice(prefix.length);
+					return;
+				}
+				const ok = await askConfirm({
+					title: '修改URL后缀？',
+					text: `${dir} → ${nextDir}`,
+					ok: '修改',
+				});
+				if (!ok) {
+					slugInput.value = dir.slice(prefix.length);
+					return;
+				}
+				if (dirty && !(await save())) return;
+				const target = path.slice(0, -(dir + '/index.md').length) + nextDir + '/index.md';
+				// ⚠️ /move-post 只搬传进去那一份，另一种语言那份只重写图片引用 ⇒ 有对应文件就再搬一次
+				const pair = (p: string) =>
+					p.startsWith('src/pages/blog/en-US/')
+						? p.replace('src/pages/blog/en-US/', 'src/pages/blog/')
+						: p.replace('src/pages/blog/', 'src/pages/blog/en-US/');
+				const move = async (from: string, to: string) => {
+					const res = await fetch(api('/move-post'), {
+						method: 'POST',
+						headers: { 'content-type': 'application/json' },
+						body: JSON.stringify({ source: from, target: to }),
+					});
+					return { ok: res.ok, ...((await res.json()) as { error?: string; cleanupWarning?: string }) };
+				};
+				const out = await move(path, target);
+				if (!out.ok) {
+					toast('改名失败：' + (out.error ?? '未知错误'), 'err');
+					slugInput.value = dir.slice(prefix.length);
+					return;
+				}
+				const otherFrom = pair(path);
+				if (posts.some((p) => p.path === otherFrom)) {
+					const other = await move(otherFrom, pair(target));
+					if (!other.ok) toast('另一种语言没跟着改名：' + (other.error ?? '未知错误'), 'err');
+				}
+				await loadList();
+				localStorage.setItem('editor:last-post', target);
+				await loadPost(target);
+				toast(out.cleanupWarning ? `已改名，但旧目录清理失败：${out.cleanupWarning}` : `URL 已改为 ${nextDir}`);
+			}
 
 			// ── 题图（frontmatter 的 `image`）──────────────────────────
 			/* 题图就是 frontmatter 里那行 `image: './images/xxx.webp'`：站点的文章页 hero 和主页卡片都用它
@@ -1869,6 +1933,7 @@ const editorConfig = {
 
 				titleInput.value = String(frontmatter.title ?? '');
 				dateInput.value = String(frontmatter.date ?? '').slice(0, 16);
+				slugInput.value = slugOfPath(path);
 				imageInput.value = String(frontmatter.image ?? '');
 				creditInput.value = String(frontmatter.imageCredit ?? '');
 				scoreInput.value = String(frontmatter.score ?? '');
@@ -2063,6 +2128,7 @@ const editorConfig = {
 				frontmatter = {};
 				titleInput.value = '';
 				dateInput.value = '';
+				slugInput.value = '';
 				metaEl.textContent = '';
 				previewUrl.textContent = '';
 				openBtn.href = '#';

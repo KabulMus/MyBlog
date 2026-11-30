@@ -1,6 +1,6 @@
 ---
 layout: '../../../../layouts/Layout.astro'
-title: 'Did the radio station finally get a clue today?'
+title: 'Did the radio station finally get a clue?'
 date: '2026-11-24T15:46'
 draft: false
 ai: true
@@ -10,9 +10,10 @@ warning: []
 ---
 
 ```music
-title: With Me
+title: 有我
+translation: With Me
 artist: Zhou Shen
-cover: ../../2026-11-24-did-the-broadcasting-station-finally-get-a-clue-today/images/with-me.webp
+cover: ../../2026-11-24-did-the-radio-station-finally-get-a-clue/images/with-me.webp
 qqmusic: https://y.qq.com/n/ryqq_v2/songDetail/001xry3E1oVKTU
 wyy: https://music.163.com/#/song?id=1941629582
 applemusic: https://music.apple.com/us/song/1626059411

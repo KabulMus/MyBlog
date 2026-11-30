@@ -111,6 +111,15 @@
     line-height: 1.3;
     color: var(--text-main);
 }
+.music-translation {
+    margin-top: -0.8rem;
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--text-sub);
+    /* 往上压进大标题那块 ⇒ 顶部淡出，20% 处恢复成 --text-sub */
+    -webkit-mask-image: linear-gradient(to bottom, transparent 20%, #000 70%);
+    mask-image: linear-gradient(to bottom, transparent 20%, #000 70%);
+}
 .music-artist {
     font-size: 0.85rem;
     color: var(--text-sub);

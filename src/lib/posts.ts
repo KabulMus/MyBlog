@@ -4,6 +4,19 @@ import { keepsFullWidth } from './punct-width.mjs';
 
 export type Lang = 'zh' | 'en';
 
+/**
+ * frontmatter 里的 `date` 是按东八区墙钟写的，**不带偏移**。
+ * `new Date('2026-11-30T10:00')` 会按「构建机的本地时区」解析（Cloudflare Pages 跑在 UTC 上）
+ * ⇒ pubDate 实际偏 8 小时。要拿去算时间戳的地方统一走这里，补上 `+08:00`。
+ * 已经带了 `Z` 或 `±hh:mm` 的原样交给 Date。
+ */
+export function toDate(dateStr: string): Date {
+    const s = String(dateStr || '').trim();
+    if (!s) return new Date(NaN);
+    if (/(?:Z|[+-]\d{2}:?\d{2})$/i.test(s)) return new Date(s);
+    return new Date(/T/.test(s) ? s + '+08:00' : s + 'T00:00:00+08:00');
+}
+
 export function formatDate(dateStr: string, lang: Lang): string {
     if (!dateStr) return '';
     const m = dateStr.match(/^(\d{4})-(\d{2})-(\d{2})/);

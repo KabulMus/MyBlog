@@ -242,6 +242,7 @@ const SPECS = {
 	music: {
 		fields: [
 			['title', '歌名', '必填'],
+			['translation', '译名', '可留空'],
 			['artist', '歌手', '可留空'],
 			['cover', '封面', '文章 images/ 下的路径'],
 			['qqmusic', 'QQ音乐', '分享链接'],
@@ -251,7 +252,8 @@ const SPECS = {
 		],
 		wide: ['title', 'cover', 'qqmusic', 'wyy', 'applemusic', 'spotify'],
 		placeholders: {
-			title: '曲名',
+			title: '歌曲原名',
+			translation: '歌曲译名',
 			artist: '歌手',
 			cover: './images/xxx.webp',
 			qqmusic: 'songDetail/xxxxx',
@@ -261,7 +263,7 @@ const SPECS = {
 		},
 		// 这一栏是图片路径 ⇒ 右侧挂一枚上传按钮（跟图片卡片「路径」那行同一个按钮）
 		uploadable: ['cover'],
-		lineRe: /^\s*(title|artist|cover|qqmusic|wyy|spotify|applemusic)\s*[:：]\s*(.*)$/i,
+		lineRe: /^\s*(title|translation|artist|cover|qqmusic|wyy|spotify|applemusic)\s*[:：]\s*(.*)$/i,
 		sameKey: (a, b) => a.toLowerCase() === b.toLowerCase(),
 		stopAfter: null,
 		noBody: true,
