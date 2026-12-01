@@ -45,7 +45,7 @@
     z-index: 0;
     right: -24px;
     bottom: -20px;
-    font-family: var(--font-google-sans-flex), var(--font-inter), sans-serif;
+    font-family: var(--font-google-sans-flex), var(--font-inter), "Noto Sans SC", sans-serif;
     font-stretch: clamp(25%, calc((24.63cqw - 48.9px) / 1px * 1%), 125%);
     font-size: 8rem;
     font-weight: 1000;

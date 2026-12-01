@@ -1,12 +1,9 @@
 ---
-layout: '../../../../layouts/Layout.astro'
+layout: '../../../../../layouts/Layout.astro'
 title: 'Vain Sorrow'
 date: '2026-11-26T10:44'
 draft: false
 ai: true
-category: ['essays']
-tags: ['note']
-warning: []
 ---
 
 I thought the radio station's taste had improved when they played "With Me" on Tuesday...  

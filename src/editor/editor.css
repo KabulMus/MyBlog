@@ -192,6 +192,51 @@
 	padding: 4px;
 }
 
+.editor-post-menu .pm-list { display: contents; }
+
+.editor-post-menu .pm-filter {
+	position: sticky;
+	top: -4px;
+	z-index: 1;
+	grid-column: 1 / -1;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+	margin: -4px -4px 2px;
+	padding: 8px 10px;
+	background: var(--card-bg);
+	border-bottom: 1px solid var(--item-border);
+	border-radius: var(--card-radius) var(--card-radius) 0 0;
+}
+
+.editor-post-menu .pm-filter > label {
+	flex: 0 0 auto;
+	font-size: 0.74rem;
+	font-weight: 700;
+	color: var(--text-sub);
+}
+
+.editor-post-menu .pm-filter .fm-date-wrap {
+	flex: 0 1 170px;
+	width: 170px;
+}
+
+.editor-post-menu .pm-filter .fm-date-input {
+	flex: 1 1 auto;
+	width: 100%;
+}
+
+.editor-post-date-clear { flex: 0 0 auto; }
+
+@media (max-width: 700px) {
+	.editor-post-menu .pm-filter .fm-date-wrap {
+		flex-basis: 118px;
+		width: 118px;
+	}
+
+}
+
 /* 分组分隔线：跨满三列，只占 1px 高（不写组标题，但得看得出这是另一组） */
 .editor-post-menu .pm-sep {
 	grid-column: 1 / -1;
@@ -237,6 +282,10 @@
 	white-space: nowrap;
 	transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
+
+.editor-post-menu .pm-head[hidden],
+.editor-post-menu .pm-item[hidden],
+.editor-post-menu .pm-sep[hidden] { display: none; }
 
 .editor-post-menu .pm-item:hover,
 .editor-post-menu .pm-item:focus-visible {
@@ -1275,7 +1324,7 @@ html.is-card-dragging { user-select: none; }
 }
 
 .fm-row input[type='text'],
-.fm-row input[type='datetime-local'] {
+.fm-date-input {
 	flex: 1 1 200px;
 	min-width: 0;
 	padding: 4px 9px;
@@ -1289,8 +1338,10 @@ html.is-card-dragging { user-select: none; }
 }
 
 /* hover 直接转主色（跟下拉框、按钮那一套保持一致） */
-.fm-row input:hover { border-color: var(--primary-blue); }
-.fm-row input:focus-visible { border-color: var(--primary-blue); }
+.fm-row input:hover,
+.fm-date-input:hover { border-color: var(--primary-blue); }
+.fm-row input:focus-visible,
+.fm-date-input:focus-visible { border-color: var(--primary-blue); }
 
 /* ⚠️ 占位符的颜色得自己写：UA 默认那色是写死的 rgb(117,117,117)，**不跟主题变量** ⇒
    深色下它跟旁边那些跟着 --text-sub 走的字对不上（用户报的「题图」那格）。

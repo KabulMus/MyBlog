@@ -115,7 +115,18 @@ const editorConfig = {
 
 		<!-- 文章下拉的菜单：故意放在 <header> **外面** —— 顶栏有 backdrop-filter，它会成为
 		     position: fixed 后代的包含块，菜单在里面就按顶栏算坐标了（摆在 header 里会整个错位）。 -->
-		<div class="editor-menu editor-post-menu" id="post-menu" role="listbox" aria-label="选择文章" hidden></div>
+		<div class="editor-menu editor-post-menu" id="post-menu" role="listbox" aria-label="选择文章" hidden>
+			<div class="pm-filter" role="presentation">
+				<label for="post-date-filter">日期</label>
+				<span class="fm-date-wrap">
+					<input id="post-date-filter" class="fm-date-input" type="text" inputmode="numeric" maxlength="10" placeholder="YYYY-MM-DD" aria-label="按日期筛选文章" aria-describedby="post-date-hint" />
+				</span>
+				<button id="post-date-clear" type="button" class="editor-btn editor-btn--icon editor-post-date-clear" aria-label="清除日期筛选">
+					<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 8L40 40" /><path d="M8 40L40 8" /></svg>
+				</button>
+			</div>
+			<div class="pm-list" id="post-list"></div>
+		</div>
 
 		<main class="editor-main">
 			<section class="editor-pane editor-pane--edit" aria-label="编辑区">
@@ -127,7 +138,7 @@ const editorConfig = {
 					<div class="fm-row">
 						<label for="fm-date">日期</label>
 						<span class="fm-date-wrap">
-							<input id="fm-date" type="datetime-local" />
+							<input id="fm-date" class="fm-date-input" type="datetime-local" />
 						</span>
 					</div>
 					<!-- URL 后缀：目录名去掉日期前缀那一段，改它等于给文章目录改名（中英一起改） -->
@@ -301,7 +312,7 @@ const editorConfig = {
 					<div class="fm-row">
 						<label for="np-when">日期</label>
 						<span class="fm-date-wrap">
-							<input id="np-when" type="datetime-local" />
+							<input id="np-when" class="fm-date-input" type="datetime-local" />
 						</span>
 					</div>
 				</div>
@@ -398,6 +409,9 @@ const editorConfig = {
 			const postTrigger = el<HTMLButtonElement>('post-trigger');
 			const postLabel = el<HTMLSpanElement>('post-label');
 			const postMenu = el<HTMLDivElement>('post-menu');
+			const postDateFilter = el<HTMLInputElement>('post-date-filter');
+			const postDateClear = el<HTMLButtonElement>('post-date-clear');
+			const postList = el<HTMLDivElement>('post-list');
 			const sourceView = el<HTMLPreElement>('source-view');
 			const frame = el<HTMLIFrameElement>('preview');
 			const previewBtn = el<HTMLButtonElement>('preview-btn');
@@ -723,6 +737,8 @@ const editorConfig = {
 				if (e.key === 'Escape') {
 					e.preventDefault();
 					closePostMenu(true);
+				} else if (index < 0) {
+					return;
 				} else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
 					e.preventDefault();
 					const step = e.key === 'ArrowDown' ? 1 : -1;
@@ -748,6 +764,80 @@ const editorConfig = {
 			//    焦点跑进 iframe（窗口 blur）就当「点到外面了」收起。
 			window.addEventListener('blur', () => { if (!postMenu.hidden) closePostMenu(); });
 			window.addEventListener('resize', () => { if (!postMenu.hidden) closePostMenu(); });
+
+			function normalizePostDateFilter(value: string) {
+				const digits = value.replace(/\D/g, '').slice(0, 8);
+				if (digits.length <= 4) return digits;
+				if (digits.length <= 6) return `${digits.slice(0, 4)}-${digits.slice(4)}`;
+				return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6)}`;
+			}
+
+			function isValidPostDateFilter(value: string) {
+				const digits = value.replace(/\D/g, '');
+				if (digits.length < 6) return true;
+				const month = Number(digits.slice(4, 6));
+				if (month < 1 || month > 12) return false;
+				if (digits.length < 8) return true;
+				const normalized = `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`;
+				const parsed = new Date(`${normalized}T00:00:00Z`);
+				return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === normalized;
+			}
+
+			function postMatchesDate(postDate: string, filter: string) {
+				const digits = filter.replace(/\D/g, '');
+				if (digits.length < 4) return true;
+				const date = postDate.slice(0, 10);
+				if (date.slice(0, 4) !== digits.slice(0, 4)) return false;
+				if (digits.length < 6) return true;
+				if (date.slice(5, 7) !== digits.slice(4, 6)) return false;
+				if (digits.length < 8) return true;
+				return date.slice(8, 10) === digits.slice(6, 8);
+			}
+
+			function applyPostDateFilter() {
+				const date = postDateFilter.value;
+				const validDate = isValidPostDateFilter(date);
+				postDateFilter.setAttribute('aria-invalid', String(!validDate));
+				let visibleCount = 0;
+				for (const item of postList.querySelectorAll<HTMLElement>('[data-post-date]')) {
+					const visible = validDate && postMatchesDate(item.dataset.postDate ?? '', date);
+					item.hidden = !visible;
+					if (visible && item.classList.contains('pm-head')) visibleCount++;
+				}
+				const hasPublished = posts.some((p) => !p.draft && validDate && postMatchesDate(p.date, date));
+				const hasDrafts = posts.some((p) => p.draft && validDate && postMatchesDate(p.date, date));
+				const separator = postList.querySelector<HTMLElement>('.pm-sep');
+				if (separator) separator.hidden = !hasPublished || !hasDrafts;
+				let empty = postList.querySelector<HTMLElement>('.pm-empty');
+				if (visibleCount === 0) {
+					if (!empty) {
+						empty = document.createElement('div');
+						empty.className = 'pm-empty';
+						empty.setAttribute('role', 'presentation');
+						postList.appendChild(empty);
+					}
+					empty.textContent = !validDate
+						? '（格式：YYYY、YYYY-MM 或 YYYY-MM-DD）'
+						: posts.length ? '（无匹配结果）' : '（没有找到任何文章）';
+				} else {
+					empty?.remove();
+				}
+				if (!postMenu.hidden) placePostMenu();
+			}
+
+			postDateFilter.addEventListener('input', () => {
+				const normalized = normalizePostDateFilter(postDateFilter.value);
+				if (postDateFilter.value !== normalized) {
+					postDateFilter.value = normalized;
+					postDateFilter.setSelectionRange(normalized.length, normalized.length);
+				}
+				applyPostDateFilter();
+			});
+			postDateClear.addEventListener('click', () => {
+				postDateFilter.value = '';
+				applyPostDateFilter();
+				postDateFilter.focus();
+			});
 
 			// ── 原生下拉（select）往哪边开 ────────────────────────────
 			/* ⚠️ 方向**必须自己算**，不能甩给 UA：它判断「下方放不下就翻到上方」时参照的是
@@ -1715,7 +1805,7 @@ const editorConfig = {
 				if (!res.ok) throw new Error('读取文章列表失败（HTTP ' + res.status + '）');
 				posts = (await res.json()) as Post[];
 				const groups: Array<{ draft: boolean }> = [{ draft: false }, { draft: true }];
-				postMenu.innerHTML = '';
+				postList.innerHTML = '';
 				let firstGroup = true;
 				for (const g of groups) {
 					const items = posts.filter((p) => p.draft === g.draft);
@@ -1725,7 +1815,7 @@ const editorConfig = {
 						const sep = document.createElement('div');
 						sep.className = 'pm-sep';
 						sep.setAttribute('role', 'presentation');
-						postMenu.appendChild(sep);
+						postList.appendChild(sep);
 					}
 					firstGroup = false;
 					// 配对键去掉语言前缀和 index.md：中英同一篇仍按文章目录配对
@@ -1749,12 +1839,13 @@ const editorConfig = {
 						const head = document.createElement('div');
 						head.className = 'pm-head';
 						head.setAttribute('role', 'presentation');
+						head.dataset.postDate = date;
 						// 日期分开放一个 span：窄屏靠 CSS 藏掉它、只留行首（自己画的菜单里这就是一行 CSS 的事）
 						// 还在草稿池里的吐槽不算：那边不分体裁，按「草稿」标
 						const isRant = !row.zh?.draft && !row.en?.draft && !!(row.zh?.rant || row.en?.rant);
 						const label = isRant ? '吐槽' : nums.length ? '#' + nums.join(' / #') : '草稿';
 						head.innerHTML = `<span class="pm-num">${label}</span><span class="pm-date">${esc(date)}</span>`;
-						postMenu.appendChild(head);
+						postList.appendChild(head);
 						for (const side of ['zh', 'en'] as const) {
 							const p = row[side];
 							const item = document.createElement('button');
@@ -1762,6 +1853,7 @@ const editorConfig = {
 							item.className = 'pm-item';
 							item.setAttribute('role', 'option');
 							item.setAttribute('aria-selected', 'false');
+							item.dataset.postDate = date;
 							if (p) {
 								item.dataset.path = p.path;
 								// 只写标题：语言由列位摆明（左中右英），序号和日期在行首那一格；
@@ -1774,11 +1866,11 @@ const editorConfig = {
 								item.disabled = true;
 								item.textContent = side === 'zh' ? '（无中文版本）' : '(no English version)';
 							}
-							postMenu.appendChild(item);
+							postList.appendChild(item);
 						}
 					}
 				}
-				if (!posts.length) postMenu.innerHTML = '<div class="pm-empty" role="presentation">（没有找到任何文章）</div>';
+				applyPostDateFilter();
 				setPostPath(postPath);
 				if (!postMenu.hidden) placePostMenu(); // 菜单开着的时候列表变了（比如刚删了一篇）⇒ 重新摆一次
 			}
