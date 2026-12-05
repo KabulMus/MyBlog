@@ -8,6 +8,24 @@ astro dev --background
 
 Manage the background server with `astro dev stop`, `astro dev status`, and `astro dev logs`.
 
+## 公共样式、脚本与字体（ethan-static）
+
+与主站 `../MyWebsite` 共用且完全一致的设计令牌、导航、主题按钮、页脚、Toast 与 Musical/Icons 字体，
+放在独立仓库 `../MyStatic`。本站只提交同步产物：
+
+- `src/vendor/site.css`、`public/js/site.js` 与 `src/vendor/theme-init.js`：由 `npm run sync:static` 从 `MyStatic/dist` 生成；
+  CSS 经 `src/styles/main.css` 顶部 `@import` 排在站点样式之前，脚本在 `core.js` 之前加载；
+  `npm run check:static` 可校验同步产物是否过期。
+- `npm run build` 会在构建前自动同步；若独立 CI 中没有 `../MyStatic/dist`，则使用仓库里已提交的同步产物。
+- 共享脚本通过父域 Cookie 在本站与主站间同步手动主题偏好（同次浏览器会话内），并处理菜单切换、点击外部收起菜单、ESC 关闭弹窗与 Toast；
+  `theme-init.js` 在首次绘制前以内联方式读取偏好并设置主题。
+  赞赏码和其他页面逻辑仍留在本站。
+- `scripts/fonts/`：Musical / Icons 的构建期副本，仅供 `scripts/check-font-coverage.mjs`
+  与 `scripts/build-music-icons.mjs` 读取；运行时字体来自 `https://static.ethan929.com/f/<hash>/`，
+  不再随 `public/` 发布。
+- 站点差异（`.navbar`、`.nav-container`、`footer` 容器、`.toast-notice svg` 等）仍留在
+  `src/styles/main.css`，共享层只收两站逐字相同的规则。
+
 ## Documentation
 
 Full documentation: https://docs.astro.build

@@ -19,7 +19,7 @@
  * 用法：node scripts/check-font-coverage.mjs   （在 astro build 之后跑）
  */
 import { brotliDecompressSync } from 'node:zlib';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 const ROOT = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
@@ -329,11 +329,18 @@ function tryCmap(relPath) {
 
 // Musical / Bravura-Digits / CatNotoSC 都不在 unicode-range 体系里（无 range ⇒ 靠 cmap 命中），
 // 所以先把它们的 cmap 收进来，再跑缺字检查。
-const localFontFiles = readdirSync(join(ROOT, 'public/fonts')).filter((f) => f.endsWith('.woff2'));
+// Musical 与 Icons 已迁到共享层，运行时由 static.ethan929.com 提供；
+// scripts/fonts/ 保留一份构建期副本，只用于校验字形，不再随站点发布。
+const localFontDirs = ['public/fonts', 'scripts/fonts'].filter((dir) => existsSync(join(ROOT, dir)));
+const localFontFiles = localFontDirs.flatMap((dir) =>
+  readdirSync(join(ROOT, dir))
+    .filter((f) => f.endsWith('.woff2'))
+    .map((f) => `${dir}/${f}`)
+);
 const localCmaps = new Map();
 const extraCodepoints = new Set();
 for (const f of localFontFiles) {
-  const cmap = tryCmap(`public/fonts/${f}`);
+  const cmap = tryCmap(f);
   if (!cmap) continue;
   localCmaps.set(f, cmap);
   for (const cp of cmap) extraCodepoints.add(cp);

@@ -1,12 +1,7 @@
+/* 公共样式：设计令牌 / 导航 / 主题按钮 / 页脚 / Toast / Musical+Icons 字体。
+   由 npm run sync:static 从 MyStatic 同步，排在站点样式之前，站点规则仍可覆盖。 */
+@import '../vendor/site.css';
 @import './source-serif-4.css';
-/* --- 1. 字体声明 --- */
-/* 注：InterVariable 自托管；Noto Sans SC / Noto Serif SC 由 FontFaces 通过 Google Fonts CSS API 加载 */
-/* 注：Source Serif 4 的 12 个子集 @font-face 已抽到独立文件 source-serif-4.css（本地 @import，构建时自动内联合并，无额外请求） */
-/* Musical - 乐谱符号字体 */
-@font-face { font-family: 'Musical'; src: url('/public/fonts/Musical-Regular.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
-@font-face { font-family: 'Musical'; src: url('/public/fonts/Musical-Bold.woff2') format('woff2'); font-weight: 700; font-style: normal; font-display: swap; }
-@font-face { font-family: 'Musical'; src: url('/public/fonts/Musical-Semibold.woff2') format('woff2'); font-weight: 600; font-style: normal; font-display: swap; }
-@font-face { font-family: 'Musical'; src: url('/public/fonts/Musical-Light.woff2') format('woff2'); font-weight: 300; font-style: normal; font-display: swap; }
 /* Bravura-Digits - **我们自己的**乐谱雕刻字形族（SMuFL 的 timeSig0–9，用于拍号/速度数字）。
    自建子集（码位见 scripts/build-bravura-font.mjs），文件只有几 KB。
    ⚠️⚠️ 故意**不叫 `Bravura`**：simple-notation 每次渲染都会往 SVG 里注入一个同名的 `@font-face`，
@@ -16,14 +11,6 @@
    ⚠️ @font-face 是惰性的：没用到就不会下载。
    ⚠️ font-display: block：字形没就绪时「先不画、就绪再画」，避免闪一下豆腐块。 */
 @font-face { font-family: 'Bravura-Digits'; src: url('/fonts/Bravura-Symbols.woff2') format('woff2'); font-display: block; }
-
-@font-face {
-    font-family: 'Icons';
-    src: url('/fonts/Icons-Regular.woff2') format('woff2');
-    font-style: normal;
-    font-weight: 400;
-    font-display: block;
-}
 
 /* CatNotoSC - 分类（cat）筛选按钮专用的中文子集（作者自建，只有那几个字，~7.9 KB）。
    为什么需要它：`Encode Sans SC` 是拉丁 Small Caps 族、没有汉字，中文标签会一路回退到
@@ -51,18 +38,6 @@
 /* --- 2. 颜色变量 --- */
 :root {
     --font-inter: 'InterVariable';
-    --primary-blue: #1e66c6;
-    --primary-purple: #7463f1;
-    --bg-light: #f1f5f9;
-    --text-main: #1D1D1F;
-    --text-sub: #6b7280;
-    --navbar-bg: rgba(255, 255, 255, 0.8);
-    --card-bg: #ffffff;
-    --card-shadow: 0 8px 20px -4px rgba(14, 52, 112, 0.12), 0 4px 8px -2px rgba(14, 52, 112, 0.08);
-    --card-hover-shadow: 0 12px 30px rgba(14, 52, 112, 0.2);
-    --item-border: rgba(0, 0, 0, 0.08);
-    --card-radius: 12px;
-    --on-primary: #ffffff; /* 初始为白色 */
     /* 视频占位：背景=文字色(--text-main 近黑)，logo 文字取反色(白) */
     --video-fg: #ffffff;
     /* 提示条位于与页面相反的底色上，因此琥珀色也随占位背景反转 */
@@ -70,9 +45,6 @@
     --video-note-amber-bg: rgba(251, 191, 36, 0.15);
     --video-note-amber-border: rgba(251, 191, 36, 0.3);
     /* --- 标签颜色（亮色模式）：按色相命名 --- */
-    --color-blue: var(--primary-blue);
-    --color-blue-bg: rgba(30, 102, 198, 0.1);
-    --color-blue-border: rgba(30, 102, 198, 0.3);
     --color-amber: #b45309;
     --color-amber-bg: rgba(180, 83, 9, 0.1);
     --color-amber-border: rgba(180, 83, 9, 0.3);
@@ -97,10 +69,6 @@
     --color-rose: #f43f5e;
     --color-rose-bg: rgba(244, 63, 94, 0.1);
     --color-rose-border: rgba(244, 63, 94, 0.3);
-    /* 背景装饰的墨色（线稿小图形）。两档是按「看起来一样淡」配的：
-       亮底 ≈0.105 的品牌蓝 与 暗底 0.075 的亮蓝，感知亮度差接近（ΔL* 都 ≈5）。 */
-    --bg-doodle: rgba(30, 102, 198, 0.1);
-    --selection-bg: #1e67c640;
     /* 深色代码块专用（文章正文 pre 固定黑底 #1a1a1e）：白半透明，亮暗主题都一样 */
     --code-toolbar-bg: rgba(255, 255, 255, 0.05);
     --code-toolbar-border: rgba(255, 255, 255, 0.08);
@@ -112,25 +80,12 @@
 
 /* 深色模式变量 */
 :root[data-theme='dark'] {
-    --primary-blue: #93c5fd;
-    --primary-purple: #aaa2e9;
-    --bg-light: #081023;
-    --text-main: #F5F5F7;
-    --text-sub: #94a3b8;
-    --navbar-bg: rgba(3, 9, 23, 0.8);
-    --card-bg: #1e293b;
-    --card-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.4), 0 8px 10px -6px rgba(0, 0, 0, 0.3);
-    --card-hover-shadow: 0 20px 40px -4px rgba(0, 0, 0, 0.7);
-    --item-border: rgba(255, 255, 255, 0.08);
-    --on-primary: #0f172a; /* 深色模式下设为与背景相同的深蓝色/黑色 */
     /* 视频占位：背景=文字色(--text-main 近白)，logo 文字取反色(黑) */
     --video-fg: #0a0a0a;
     --video-note-amber: #b45309;
     --video-note-amber-bg: rgba(180, 83, 9, 0.1);
     --video-note-amber-border: rgba(180, 83, 9, 0.3);
     /* --- 标签颜色（深色模式）：按色相命名 --- */
-    --color-blue-bg: rgba(147, 197, 253, 0.15);
-    --color-blue-border: rgba(147, 197, 253, 0.3);
     --color-amber: #e9c15c;
     --color-amber-bg: rgba(251, 191, 36, 0.15);
     --color-amber-border: rgba(251, 191, 36, 0.3);
@@ -152,31 +107,15 @@
     --color-rose: #fb7185;
     --color-rose-bg: rgba(251, 113, 133, 0.15);
     --color-rose-border: rgba(251, 113, 133, 0.3);
-    /* 背景装饰：暗底对比低，给亮蓝并提高一档透明度 */
-    --bg-doodle: rgba(147, 197, 253, 0.05);
-    --selection-bg: #93c5fd80;
 }
 @media (prefers-color-scheme: dark) {
     :root:not([data-theme='light']) {
-        --primary-blue: #93c5fd;
-        --primary-purple: #aaa2e9;
-        --bg-light: #081023;
-        --text-main: #F5F5F7;
-        --text-sub: #94a3b8;
-        --navbar-bg: rgba(3, 9, 23, 0.8);
-        --card-bg: #1e293b;
-        --card-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.4), 0 8px 10px -6px rgba(0, 0, 0, 0.3);
-        --card-hover-shadow: 0 20px 40px -4px rgba(0, 0, 0, 0.7);
-        --item-border: rgba(255, 255, 255, 0.08);
-        --on-primary: #0f172a;
         /* 视频占位：背景=文字色(--text-main 近白)，logo 文字取反色(黑) */
         --video-fg: #0a0a0a;
         --video-note-amber: #b45309;
         --video-note-amber-bg: rgba(180, 83, 9, 0.1);
         --video-note-amber-border: rgba(180, 83, 9, 0.3);
         /* --- 标签颜色（跟随系统深色）：按色相命名 --- */
-        --color-blue-bg: rgba(147, 197, 253, 0.15);
-        --color-blue-border: rgba(147, 197, 253, 0.3);
         --color-amber: #e9c15c;
         --color-amber-bg: rgba(251, 191, 36, 0.15);
         --color-amber-border: rgba(251, 191, 36, 0.3);
@@ -198,34 +137,13 @@
         --color-rose: #fb7185;
         --color-rose-bg: rgba(251, 113, 133, 0.15);
         --color-rose-border: rgba(251, 113, 133, 0.3);
-        /* 背景装饰：暗底对比低，给亮蓝并提高一档透明度 */
-        --bg-doodle: rgba(147, 197, 253, 0.05);
-        --selection-bg: #93c5fd80;
     }
 }
-
-icons {
-    font-family: 'Icons';
-    font-weight: 400;
-}
-
-/* --- 3. 基础复位 --- */
-* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; outline: none; }
 
 html {
 	scroll-behavior: smooth;
 	scroll-padding-top: 80px; /* 匹配导航栏高度，防止跳转后由于偏移过大露出英雄区背景 */
 }
-
-/* 彻底隐藏所有滚动条，但保留滑动/滚动功能 */
-*::-webkit-scrollbar { display: none; } /* Chrome, Safari, Edge */
-* {
-    -ms-overflow-style: none;  /* IE and Edge */
-    scrollbar-width: none;     /* Firefox */
-}
-
-/* 确保表单元素继承页面字体 */
-button, input, select, textarea { font-family: inherit; }
 
 /* ------------------------------------------------------------------
    页面背景装饰：四个字形（话筒 / 流星 / 米子星 / 音符）的线稿散在两块可平铺的 SVG 上
@@ -361,11 +279,6 @@ html[lang='zh-CN'] .typography-body i .punct-cjk {
     font-family: 'Noto Serif SC', serif;
 }
 
-/* --- 选中文字颜色 --- */
-::selection {
-    background: var(--selection-bg);
-}
-
 .navbar {
     position: fixed;
     top: 0;
@@ -392,61 +305,6 @@ html[lang='zh-CN'] .typography-body i .punct-cjk {
 	justify-content: space-between;
 	align-items: center;
 }
-
-.nav-brand {
-	display: flex;
-	align-items: center;
-	gap: 10px;
-	text-decoration: none;
-	color: var(--text-main);
-	font-weight: 700;
-	font-size: 1.1rem;
-    stroke: var(--text-main);
-    stroke-width: 4;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-	transition: color 0.2s ease, font-weight 0.2s ease, stroke 0.2s ease, stroke-width 0.2s ease;
-}
-
-.nav-brand:hover { color: var(--primary-blue); font-weight: 900; stroke: var(--primary-blue); stroke-width: 6; }
-
-.nav-avatar {
-	width: 32px;
-	height: 32px;
-	border-radius: 50%;
-	object-fit: cover;
-	border: 1px solid rgba(0,0,0,0.05);
-}
-
-.nav-links {
-	display: flex;
-	gap: 20px;
-}
-
-.menu-toggle {
-	display: none;
-	background: none;
-	border: none;
-	color: var(--text-main);
-	cursor: pointer;
-	padding: 5px;
-	align-items: center;
-	justify-content: center;
-    stroke: var(--text-main);
-    stroke-width: 4;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-	transition: color 0.2s ease, font-weight 0.2s ease, stroke 0.2s ease, stroke-width 0.2s ease;
-
-}
-
-@media (hover: hover) and (pointer: fine) {
-    .menu-toggle:hover { color: var(--primary-blue); stroke-width: 6; }
-}
-
-.menu-toggle.active { color: var(--primary-blue); stroke-width: 6; }
-
-.menu-toggle svg { width: 24px; height: 24px; stroke: currentColor; }
 
 /* 移动端导航栏 RSS 入口：汉堡按钮左侧，带分隔线（样式与桌面导航栏链接一致） */
 .rss-link {
@@ -499,162 +357,6 @@ html[lang='zh-CN'] .typography-body i .punct-cjk {
     margin-right: 8px;          /* 与汉堡按钮间距 */
 }
 
-.nav-links a {
-	text-decoration: none;
-	color: var(--text-main);
-	font-size: 0.9rem;
-	font-weight: 400; /* 默认字重 */
-	transition: color 0.2s ease, font-weight 0.2s ease; /* 添加字重过渡 */
-	position: relative;
-	display: inline-flex;
-	flex-direction: column;
-	justify-content: center;
-	align-items: center;
-}
-
-/* 使用伪元素预留粗体占位，防止等宽字体抖动 */
-.nav-links a::before {
-	content: attr(data-text);
-	height: 0;
-	visibility: hidden;
-	overflow: hidden;
-	user-select: none;
-	pointer-events: none;
-	font-weight: 700; /* 预留 700 字重的空间 */
-}
-
-.nav-links a:hover { color: var(--primary-blue); font-weight: 700; } /* 悬停时字重变为700 */
-
-/* --- 移动端下拉菜单 --- */
-.nav-dropdown {
-	position: absolute;
-	top: 70px;
-	right: 20px;
-	background: var(--card-bg);
-	border-radius: 12px;
-	box-shadow: var(--card-shadow);
-	display: flex;
-	flex-direction: column;
-	min-width: 150px;
-	padding: 8px;
-	opacity: 0;
-	visibility: hidden;
-	transform: translateY(-20px);
-	transition: all 0.5s ease;
-	z-index: 101;
-}
-
-.nav-dropdown.active {
-	opacity: 1;
-	visibility: visible;
-	transform: translateY(0);
-}
-
-.nav-dropdown a {
-	text-decoration: none;
-	color: var(--text-main);
-	padding: 12px 16px;
-	font-weight: 400; /* 默认字重 */
-	font-size: 1rem;
-    line-height: 0.8;
-	border-radius: 8px;
-	transition: color 0.2s ease, font-weight 0.2s ease;
-	position: relative;
-	/* 关键修改 1：像桌面端一样，改为 flex 纵向容器，确保伪元素能完美在容器内完成空间占位而互不干扰 */
-	display: flex;
-	flex-direction: column;
-	justify-content: center;
-	align-items: flex-start; /* 移动端菜单通常左对齐，若想居中可改为 center */
-}
-
-.nav-dropdown a::before {
-	content: attr(data-text);
-	height: 0;
-	visibility: hidden;
-	overflow: hidden;
-	user-select: none;
-	pointer-events: none;
-	/* 关键修改 2：修复原代码中的 100，预留 700 字重的空间，从而防止变粗时位置抖动 */
-	font-weight: 700; 
-}
-
-.nav-dropdown a:hover { 
-	color: var(--primary-blue); 
-	font-weight: 700; /* 悬停时平滑变为粗体 */
-}
-
-/* --- 导航分割线 --- */
-.nav-divider {
-    display: inline-block;
-    width: 2px;
-    height: 20px;
-    background: var(--text-sub);
-    opacity: 0.3;
-    align-self: center;
-    border-radius: 3px;
-}
-
-/* 移动端下拉菜单内的横向分割线 */
-.dropdown-divider {
-    height: 1px;
-    background: var(--text-sub);
-    opacity: 0.2;
-    margin: 8px 16px;
-}
-
-/* --- 页面激活态样式 (用于子页面) --- */
-.nav-links a.active,
-.nav-dropdown a.active {
-    color: var(--primary-blue);
-    font-weight: 700;
-}
-
-/* 确保激活态的 ::before 空间保持稳定 */
-.nav-links a.active::before,
-.nav-dropdown a.active::before {
-    font-weight: 700;
-}
-
-/* --- 6. 按钮与切换器 --- */
-.theme-toggle-btn,
-.lang-toggle-btn {
-    position: fixed; right: 25px; width: 44px; height: 44px; z-index: 101;
-    border-radius: 50%; background: var(--card-bg); color: var(--text-main);
-    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-    border: 1px solid var(--item-border);
-    box-shadow: var(--card-shadow);
-    display: flex; justify-content: center; align-items: center;
-    transition: all 0.3s ease; cursor: pointer;
-    text-decoration: none;
-}
-
-.theme-toggle-btn { bottom: 25px; }
-.lang-toggle-btn { bottom: 80px; }
-.theme-toggle-btn svg,
-.lang-toggle-btn svg { 
-    width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; 
-}
-@media (hover: hover) and (pointer: fine) {
-    .theme-toggle-btn:hover,
-    .lang-toggle-btn:hover { 
-        transform: scale(1.1); color: var(--primary-blue); box-shadow: var(--card-hover-shadow); 
-    }
-}
-
-/* 主题按钮双图标：CSS 按 data-theme 控制显隐（data-theme 由 head 首帧内联脚本设定，无 JS 替换闪烁） */
-.theme-toggle-btn .icon-sun { display: none; }
-.theme-toggle-btn .icon-moon { display: flex; }
-:root[data-theme='dark'] .theme-toggle-btn .icon-sun { display: flex; }
-:root[data-theme='dark'] .theme-toggle-btn .icon-moon { display: none; }
-
-/* --- 8. 响应式显隐控制 --- */
-.mobile-only { display: none !important; }
-
-@media (max-width: 768px) {
-    .desktop-only { display: none !important; }
-    .mobile-only { display: flex !important; }
-}
-
 /* --- 7. 页脚 --- */
 /* ⚠️ 上外边距不能是 auto：块级元素里 auto 的上下外边距算 0，那条 border-top 分割线
    就会紧贴着上方内容（padding 只在线下方）。给一个明确的上边距，分割线上下都有呼吸。 */
@@ -668,22 +370,11 @@ footer {
     user-select: none;
 }
 
-footer p {
-    color: var(--text-sub);
-    margin: 4px 0;
-    text-decoration: none;
-    transition: color 0.2s ease;
-}
-
-footer a {
-    color: var(--primary-blue);
-    text-decoration: none;
-	border-bottom: 1.5px solid transparent; /* 默认下划线为透明 */
-	transition: border-color 0.2s ease; /* 渐变过渡效果 */
-}
-
-footer a:hover {
-    border-bottom-color: var(--primary-blue);
+/* Global Toast 的容器样式已由共享层提供；主站原本就没有这条图标尺寸规则，故留在本站 */
+.toast-notice svg {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
 }
 
 /* 页脚那颗「Charlie」彩蛋：连点三下，屏幕中央弹一颗米子星，三秒后收回去 */
@@ -721,39 +412,6 @@ footer a:hover {
 /* 填充色跟主页大标题同一套渐变（蓝 → 紫），深浅主题各取各的值 */
 .charlie-star stop:first-child { stop-color: var(--primary-blue); }
 .charlie-star stop:last-child { stop-color: var(--primary-purple); }
-
-/* --- 全局 Toast 通知 --- */
-.toast-notice {
-    position: fixed;
-    bottom: 40px;
-    left: 50%;
-    transform: translateX(-50%) translateY(100px);
-    background: var(--card-bg);
-    color: var(--text-main);
-    padding: 10px 22px;
-    border-radius: 50px;
-    border: 1px solid var(--primary-blue);
-    box-shadow: var(--card-shadow);
-    z-index: 2000;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-size: 0.9rem;
-    font-weight: 500;
-    opacity: 0;
-    transition: all 0.5s cubic-bezier(0.165, 0.84, 0.44, 1);
-    pointer-events: none;
-    white-space: nowrap;
-}
-.toast-notice.show {
-    transform: translateX(-50%) translateY(0);
-    opacity: 1;
-}
-.toast-notice svg {
-    width: 16px;
-    height: 16px;
-    flex-shrink: 0;
-}
 
 /* --- 标题栏 (Page Hero) --- */
 .page-hero {
@@ -2640,7 +2298,6 @@ body.is-listing-page footer {
     }
 }
 
-
 /* 卡片里的正文标题不要「井号 hover」、也不要悬停变蓝 —— 那一套是给单篇正文的
    （⚠️ 选择器要用四段才压得住 .typography-body h2:not(...):hover 那条） */
 .rants-grid .rant-card .rant-card-body :is(h1, h2, h3, h4, h5, h6)::before {
@@ -2801,8 +2458,6 @@ html[lang='en-US'] .post-title-link {
     text-align: left;
 }
 
-
-
 /* ==========================================================================
    🏷️ 文章标签（Tags）
    ========================================================================== */
@@ -2915,7 +2570,6 @@ html[lang='en-US'] .post-title-link {
     background: var(--color-rose-bg);
     color: var(--color-rose);
 }
-
 
 /* tag 之间的分隔号（实心圆点 SVG）：宽 0 不占布局宽度，svg 溢出显示在 tag 间距空隙中——
    显示/隐藏都不影响布局，避免「隐藏后 tag 回流并列却无分隔符」的 bug */

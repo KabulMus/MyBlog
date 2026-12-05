@@ -19,8 +19,8 @@
  *    CatNotoSC（分类 chip 的中文子集）。
  *    JetBrains Mono 通过样式表正常加载；中文字体按 unicode-range 分片，
  *    preload 任何一片都是瞎猜，所以不 preload。
- * ⚠️ GSF 使用 font-display: block，避免标题先用 Inter 绘制后再跳换成 GSF；
- *    preload 用于尽早加载这份较大的可变字体，缩短文字不可见的时间。
+ * GSF 正体与斜体都使用 font-display: swap，确保字体加载期间标题仍有备用字体显示；
+ * preload 用于尽早加载正体，减少随后切换到 GSF 的延迟。
  * ⚠️ preload 链接自带 crossorigin（同源也要写）：凭据模式不一致会重复下载一次。
  */
 import { Font } from 'astro:assets';
@@ -48,8 +48,7 @@ const jetBrainsMonoGoogleFontsUrl =
 //   ⚠️ 不要在这里加 font-variation-settings:"slnt" -10 —— 它是作者级轴锁定，
 //      会把 wdth/opsz/wght 的 CSS 表现一起压住（实测斜体 + font-stretch 会失效）。
 //   ⚠️ 也不要加 font-feature-settings:"ss01" —— 已在字体里，加了反而让 canvas 与 CSS 不一致。
-// ⚠️ font-display: swap（不是 block）：这一面**不 preload**，block 会让斜体文字在最坏情况下
-//    3 秒不可见；swap 至少立刻有兜底斜体可读。block 只用在被 preload 的标题族上。
+// font-display: swap：这一面不 preload，加载期间先显示兜底斜体。
 // 族名带 Astro 生成的内容哈希，从 Fonts API 虚拟模块读取，保证与正体完全一致。
 const gsfFamily = /font-family:\s*"([^"]+)"/.exec(
   componentDataByCssVariable.get('--font-google-sans-flex')?.css ?? ''

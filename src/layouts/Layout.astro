@@ -3,6 +3,7 @@ import '../styles/main.css'
 import '../styles/music.css'
 // ⚠️ 打印样式必须排在 main.css 之后：同权重的规则靠源码顺序定输赢
 import '../styles/print.css'
+import themeInitScript from '../vendor/theme-init.js?raw';
 import LikeButton from '../components/LikeButton.astro';
 import CopyrightCard from '../components/CopyrightCard.astro';
 import FontFaces from '../components/FontFaces.astro';
@@ -251,17 +252,10 @@ function getLangSwitchHref(pathname: string) {
 <!doctype html>
 <html lang={htmlLang} data-pagefind-ignore={frontmatter?.draft || isListingPage || isRssPage || isRantArticle ? '' : undefined}> 
 	<head>
+		<script is:inline set:html={themeInitScript}></script>
 		<script is:inline>
-		(function () {
-		    var t;
-		    try { t = sessionStorage.getItem('user-theme'); } catch (e) {}
-		    if (t !== 'dark' && t !== 'light') {
-		        t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-		    }
-		    document.documentElement.setAttribute('data-theme', t);
-		    // 题图防跳动：JS 存在时标记 hero-lock（题图先隐藏，字体就绪+定稿后才淡入，见 fitHero 脚本）
-		    document.documentElement.classList.add('hero-lock');
-		})();
+			// 题图防跳动：JS 存在时标记 hero-lock（题图先隐藏，字体就绪+定稿后才淡入，见 fitHero 脚本）
+			document.documentElement.classList.add('hero-lock');
 		</script>
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width" />
@@ -293,6 +287,7 @@ function getLangSwitchHref(pathname: string) {
 		<meta name="twitter:description" content={ogDescription} />
 		<meta name="twitter:image" content={ogImage} />
 
+		<script src="/js/site.js" is:inline></script>
 		<script src="/js/core.js" is:inline></script>
 		<!-- 页面往 <head> 里塞东西的入口（首页用它把 pagefind 的 CSS/JS 提前引进来） -->
 		<slot name="head" />
@@ -635,25 +630,6 @@ function getLangSwitchHref(pathname: string) {
 		</div>
 
 		<script is:inline>
-			// 全局 Toast 通知函数（供全站复用）
-			function showToast(message, isError) {
-				var toast = document.getElementById('global-toast');
-				if (!toast) return;
-				var icon = toast.querySelector('svg');
-				var text = toast.querySelector('span');
-				text.innerText = message;
-				if (isError) {
-					toast.style.borderColor = '#ef4444';
-					icon.innerHTML = '<path d="M18 6L6 18M6 6l12 12" style="stroke: #ef4444"/>';
-				} else {
-					toast.style.borderColor = 'var(--primary-blue)';
-					icon.innerHTML = '<path d="M20 6L9 17l-5-5" style="stroke: var(--primary-blue)"/>';
-				}
-				toast.classList.add('show');
-				setTimeout(function() { toast.classList.remove('show'); }, 3000);
-			}
-			window.showToast = showToast;
-
 			// 有题头图时：若标题/日期在图片区域内放不下（会顶出导航栏被遮挡），
 			// 自动增高图片区域（保持宽度、中间裁剪），让标题在导航栏下方完整显示。
 			(function() {

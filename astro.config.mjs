@@ -1141,8 +1141,8 @@ export default defineConfig({
       weights: ['1 1000'],
       subsets: ['latin'],
       fallbacks: [],
-      // block 避免站名标题先用 Inter 绘制后再跳换成 GSF；极慢网络下最多延迟约 3 秒。
-      display: 'block',
+      // swap keeps the fallback visible while GSF loads; preload reduces the time before the font swap.
+      display: 'swap',
       // opsz 控制光学尺寸，wdth 用于首页标题宽度拟合，wght 支持最粗的站名标题。
       options: { experimental: { variableAxis: { opsz: ['6', '144'], wdth: ['25', '151'] } } },
     },

@@ -14,7 +14,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const FONT = resolve(ROOT, 'public/fonts/Icons-Regular.woff2');
+const FONT = resolve(ROOT, 'scripts/fonts/Icons-Regular.woff2');
 const OUT = resolve(ROOT, 'src/generated/music-icons.json');
 
 // 连字名大小写敏感，按字体里实际的名字写

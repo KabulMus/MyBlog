@@ -1,5 +1,5 @@
 ---
-// 独立 404 页面：复用站内样式 main.css 和主题脚本 /js/core.js，
+// 独立 404 页面：复用站内样式 main.css 和主题脚本 /js/site.js + /js/core.js，
 // 不套用 Layout（无需导航/hero/toast 等）；404 特有样式单独放 404.css
 import '../styles/main.css';
 import '../styles/404.css';
@@ -17,6 +17,7 @@ const currentYear = new Date().getFullYear();
 		<title>404 - Page Not Found</title>
 		<!-- 拉丁字体自托管；JetBrains Mono 和思源黑体/宋体通过 Google Fonts API 加载 -->
 		<FontFaces />
+		<script src="/js/site.js" is:inline></script>
 		<script src="/js/core.js" is:inline></script>
 	</head>
 	<body>

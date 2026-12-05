@@ -4,6 +4,7 @@
 // M1：frontmatter 表单 + TipTap 正文 + 保存（写回文件 -> 右侧 iframe 自动热更新）
 import '../styles/main.css';
 import './editor.css';
+import themeInitScript from '../vendor/theme-init.js?raw';
 import FontFaces from '../components/FontFaces.astro';
 import { categories } from '../config/categories';
 import { tagDefs, tagOrder, RANT_TAG } from '../config/tags';
@@ -27,17 +28,8 @@ const editorConfig = {
 		<!-- ⚠️ 主题必须在**首次绘制前**落到 <html> 上，而且得排在所有样式之前。
 		     只靠 core.js 的 initTheme（挂在 DOMContentLoaded）不够：那次绘制已经用默认的浅色
 		     画完了，切深色的人下一打开会先白一帧再翻黑（用户说的「闪白」）。
-		     逻辑跟 Layout.astro 里那段一字不错地照搬：sessionStorage 的 user-theme > 系统偏好。 -->
-		<script is:inline>
-		(function () {
-			var t;
-			try { t = sessionStorage.getItem('user-theme'); } catch (e) {}
-			if (t !== 'dark' && t !== 'light') {
-				t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-			}
-			document.documentElement.setAttribute('data-theme', t);
-		})();
-		</script>
+		     使用同步自 MyStatic 的内联脚本：共享主题 Cookie > sessionStorage > 系统偏好。 -->
+		<script is:inline set:html={themeInitScript}></script>
 		<meta charset="UTF-8" />
 		<!-- ⚠️ interactive-widget=resizes-content：键盘弹起时让**布局视口**跟着缩。
 		     默认（resizes-visual）只缩可视视口，浏览器为了把光标露出来会把可视视口整个往上「平移」
@@ -53,6 +45,7 @@ const editorConfig = {
 		     跟真页面对不上。
 		     （Source Serif 4 是 main.css 自带的自托管 @font-face；其余由 FontFaces 加载） -->
 		<FontFaces />
+		<script src="/js/site.js" is:inline></script>
 		<script src="/js/core.js" is:inline></script>
 	</head>
 	<body class="editor-body">
