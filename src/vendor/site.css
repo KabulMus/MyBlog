@@ -182,6 +182,8 @@ body::after {
 
 .menu-toggle {
 	display: none;
+	position: relative;
+	z-index: 1;
 	background: none;
 	border: none;
 	color: var(--text-main);
@@ -281,7 +283,7 @@ body::after {
 	visibility: hidden;
 	transform: translateY(-20px);
 	transition: all 0.5s ease;
-	z-index: 101;
+	z-index: 0;
 }
 
 .nav-dropdown.active {

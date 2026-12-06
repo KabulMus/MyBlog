@@ -3032,7 +3032,7 @@ html[lang='zh-CN'] .cat-filter-btn {
     visibility: hidden;
     transform: translateY(20px);   /* 与 nav-dropdown 方向相反：从下方（按钮方向）向上弹出 */
     transition: all 0.5s ease;     /* 速度/曲线与 nav-dropdown 一致 */
-    z-index: 101;
+    z-index: 99;
     user-select: none;             /* 目录弹层不可选中 */
 }
 .toc-popup.active {
