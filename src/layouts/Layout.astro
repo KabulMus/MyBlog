@@ -342,13 +342,13 @@ function getLangSwitchHref(pathname: string) {
 				</button>
 			</div>
 
-			<div class="nav-dropdown" id="nav-dropdown">
-				<a href={navHrefs.blog} onclick="toggleMenu(false)" data-text={navLabels.blog} class={navSection === 'blog' ? 'active' : undefined}>{navLabels.blog}</a>
-				<a href={navHrefs.posts} onclick="toggleMenu(false)" data-text={navLabels.posts} class={navSection === 'posts' ? 'active' : undefined}>{navLabels.posts}</a>
-				<a href={navHrefs.ramblings} onclick="toggleMenu(false)" data-text={navLabels.ramblings} class={navSection === 'ramblings' ? 'active' : undefined}>{navLabels.ramblings}</a>
-				<a href={navHrefs.search} onclick="toggleMenu(false)" data-text={navLabels.search} class={navSection === 'search' ? 'active' : undefined}>{navLabels.search}</a>
-			</div>
 		</nav>
+		<div class="nav-dropdown" id="nav-dropdown">
+			<a href={navHrefs.blog} onclick="toggleMenu(false)" data-text={navLabels.blog} class={navSection === 'blog' ? 'active' : undefined}>{navLabels.blog}</a>
+			<a href={navHrefs.posts} onclick="toggleMenu(false)" data-text={navLabels.posts} class={navSection === 'posts' ? 'active' : undefined}>{navLabels.posts}</a>
+			<a href={navHrefs.ramblings} onclick="toggleMenu(false)" data-text={navLabels.ramblings} class={navSection === 'ramblings' ? 'active' : undefined}>{navLabels.ramblings}</a>
+			<a href={navHrefs.search} onclick="toggleMenu(false)" data-text={navLabels.search} class={navSection === 'search' ? 'active' : undefined}>{navLabels.search}</a>
+		</div>
 
 		<header class={`page-hero${frontmatter?.image ? ' has-hero-image' : ''}`}>
 			{frontmatter?.image ? (

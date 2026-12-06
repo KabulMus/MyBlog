@@ -182,8 +182,6 @@ body::after {
 
 .menu-toggle {
 	display: none;
-	position: relative;
-	z-index: 1;
 	background: none;
 	border: none;
 	color: var(--text-main);
@@ -269,7 +267,7 @@ body::after {
 
 /* --- 移动端下拉菜单 --- */
 .nav-dropdown {
-	position: absolute;
+	position: fixed;
 	top: 70px;
 	right: 20px;
 	background: var(--card-bg);
@@ -283,7 +281,7 @@ body::after {
 	visibility: hidden;
 	transform: translateY(-20px);
 	transition: all 0.5s ease;
-	z-index: 0;
+	z-index: 99;
 }
 
 .nav-dropdown.active {
