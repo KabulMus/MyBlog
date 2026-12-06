@@ -368,6 +368,12 @@ body::after {
     text-decoration: none;
 }
 
+::view-transition-old(root),
+::view-transition-new(root) {
+    animation-duration: 500ms;
+    animation-timing-function: ease;
+}
+
 .theme-toggle-btn { bottom: 25px; }
 .lang-toggle-btn { bottom: 80px; }
 
@@ -394,6 +400,21 @@ body::after {
 .theme-toggle-btn .sun-disc-ring,
 .theme-toggle-btn .sun-disc-notch {
     transition: d 500ms cubic-bezier(.4, 0, .2, 1);
+}
+
+:root[data-theme-switching] *,
+:root[data-theme-switching] *::before,
+:root[data-theme-switching] *::after {
+    transition-property: transform, opacity, translate, scale, rotate !important;
+}
+
+:root[data-theme-switching] .theme-toggle-btn .sun-ray {
+    transition: d 500ms cubic-bezier(.4, 0, .2, 1), opacity 500ms cubic-bezier(.4, 0, .2, 1) !important;
+}
+
+:root[data-theme-switching] .theme-toggle-btn .sun-disc-ring,
+:root[data-theme-switching] .theme-toggle-btn .sun-disc-notch {
+    transition: d 500ms cubic-bezier(.4, 0, .2, 1) !important;
 }
 
 :root:not([data-theme='dark']) .theme-toggle-btn .sun-ray {
@@ -425,7 +446,18 @@ body::after {
     .theme-toggle-btn .sun-ray,
     .theme-toggle-btn .sun-disc-ring,
     .theme-toggle-btn .sun-disc-notch {
-        transition: none;
+        transition: none !important;
+    }
+
+    :root[data-theme-switching] .theme-toggle-btn .sun-ray,
+    :root[data-theme-switching] .theme-toggle-btn .sun-disc-ring,
+    :root[data-theme-switching] .theme-toggle-btn .sun-disc-notch {
+        transition: none !important;
+    }
+
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+        animation-duration: 0s;
     }
 }
 

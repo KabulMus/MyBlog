@@ -1,6 +1,7 @@
 const THEME_STORAGE_KEY = 'user-theme';
 const SHARED_THEME_COOKIE = 'ethan-user-theme';
 const SHARED_THEME_DOMAIN = 'ethan929.com';
+let themeSwitchVersion = 0;
 
 function canShareThemeCookie() {
     const hostname = window.location.hostname;
@@ -54,8 +55,14 @@ function clearSavedTheme() {
 }
 
 function applyTheme(theme) {
-    document.documentElement.setAttribute('data-theme', theme);
+    const root = document.documentElement;
+    const version = ++themeSwitchVersion;
+    root.setAttribute('data-theme-switching', '');
+    root.setAttribute('data-theme', theme);
     if (typeof window.syncThemeAssets === 'function') window.syncThemeAssets(theme);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (version === themeSwitchVersion) root.removeAttribute('data-theme-switching');
+    }));
 }
 
 function getSystemTheme() {
@@ -71,7 +78,20 @@ function initTheme() {
 
 function toggleTheme() {
     const newTheme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-    applyTheme(newTheme);
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const viewportScale = window.visualViewport?.scale ?? 1;
+    const isPinchZoomed = Math.abs(viewportScale - 1) > 0.01;
+    if (typeof document.startViewTransition === 'function' &&
+        !prefersReducedMotion &&
+        !isPinchZoomed &&
+        document.visibilityState === 'visible') {
+        const transition = document.startViewTransition(() => applyTheme(newTheme));
+        transition.finished.catch((error) => {
+            if (error.name !== 'AbortError') console.error('Theme view transition failed:', error);
+        });
+    } else {
+        applyTheme(newTheme);
+    }
     saveTheme(newTheme);
 }
 
