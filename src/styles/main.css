@@ -25,7 +25,7 @@
     font-display: swap;
 }
 
-/* Playfair-Digits - 考场文分数批注专用的子集（Playfair Display Black Italic 只切 0-9 / A-F / +-，~3.7 KB）。
+/* Playfair-Digits - 文学文章分数批注专用的子集（Playfair Display Black Italic 只切 0-9 / A-F / +-，~3.7 KB）。
    族名独立于系统的 Playfair Display；斜体 + 900 字重与分数装饰的样式匹配。等级（如 A+ / B-）也够用。 */
 @font-face {
     font-family: 'Playfair-Digits';
@@ -615,9 +615,9 @@ footer {
     background: none;
 }
 
-/* 考场文分数：绝对定位叠在标题区右上角，红色半透明、Source Serif 4，像老师用红笔批的分数。
+/* 文学文章分数：绝对定位叠在标题区右上角，红色半透明、Source Serif 4，像老师用红笔批的分数。
    靠右对齐（右缘与标题文字右缘的 32px 内边距对齐），不占文档流、不跟标题渐变色打架。 */
-.page-hero .exam-score {
+.page-hero .literature-score {
     position: absolute;
     top: -2rem;
     right: 32px;
@@ -636,7 +636,7 @@ footer {
 /* 双栏（≥1250px，不是 1200）：标题区横跨 1100px（正文 800 + 目录 200 + 32 间隙），
    分数装饰右缘收进正文列右缘，别跑到右侧目录上方。正文列右缘距标题区右缘 = 1100 − (34 + 800) = 266px */
 @media (min-width: 1250px) {
-    .is-article-page .page-hero .exam-score {
+    .is-article-page .page-hero .literature-score {
         right: 266px;
     }
 }
@@ -1129,7 +1129,7 @@ html[lang='zh-CN'] .typography-body i {
     border-bottom-color: var(--text-main);
 }
 
-/* 考场文字数：版权卡片前的一行小字，对齐跟正文一致（左对齐/两端对齐） */
+/* 文学文章字数：版权卡片前的一行小字，对齐跟正文一致（左对齐/两端对齐） */
 .typography-body .post-word-count {
     margin: 28px 0 0;
     font-size: 0.85rem;

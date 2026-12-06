@@ -1023,7 +1023,7 @@ const editorConfig = {
 					} else {
 						toggleChip(btn, next.includes(key));
 					}
-					if (group === 'tags') syncScoreRow(); // 考场文 tag 开关牵动「分数」栏
+					if (group === 'tags') syncScoreRow(); // 文学 tag 开关牵动「分数」栏
 					setDirty(true);
 				});
 			}
@@ -1147,11 +1147,11 @@ const editorConfig = {
 				setDirty(true);
 			});
 
-			// 分数（frontmatter 的 `score`）：只有考场文（tags 含 exam）才显示这一栏；
+			// 分数（frontmatter 的 `score`）：只有文学（tags 含 literature）才显示这一栏；
 			// 清空 = 去掉这个字段（serializeFrontmatter 会把空值整行丢掉）。
 			const scoreInput = el<HTMLInputElement>('fm-score');
 			const scoreRow = el<HTMLDivElement>('fm-score-row');
-			function syncScoreRow() { scoreRow.hidden = !strArray(frontmatter.tags).includes('exam'); }
+			function syncScoreRow() { scoreRow.hidden = !strArray(frontmatter.tags).includes('literature'); }
 			scoreInput.addEventListener('input', () => {
 				frontmatter.score = scoreInput.value.trim();
 				setDirty(true);
