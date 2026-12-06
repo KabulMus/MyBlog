@@ -5,7 +5,6 @@ import sitemap from '@astrojs/sitemap';
 import { spawn } from 'node:child_process';
 import { createReadStream, existsSync, readFileSync } from 'node:fs';
 import { extname, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { loadEnv } from 'vite';
 // ⚠️ 这两个模块必须**静态导入**，不要写成 `await import('./scripts/lib/xxx.mjs')`：
 //    astro.config.mjs 由 Vite 用 ModuleRunner 求值，dev server 起来后那个 runner 已经关闭，
@@ -15,42 +14,6 @@ import { loadEnv } from 'vite';
 import * as io from './scripts/lib/post-io.mjs';
 import * as tr from './scripts/lib/translate.mjs';
 import { SENTENCE_END, CLOSERS, BOUNDARY, FOOTNOTE, keepsFullWidth, keepsFullWidthCloser } from './src/lib/punct-width.mjs';
-
-// ⚡️ 把「只当 mask 用的小 SVG」内联成 CSS 里的 data: URI。
-// 为什么必须内联、不能用 preload 提速：浏览器对 mask 资源是「绘制时才发请求」，
-// 既不匹配 <link rel=preload> 的缓存条目，也不会和隐藏 <img> 的请求合并 ⇒ 实测会下载两次。
-// 这些图案全站必用、只有几 KB，内联后请求数 2 → 0。
-// 写法：CSS 里写 url('__inline-svg:文件名')，构建/dev 时由本插件替换成编码后的 data: URI。
-// 源文件放 src/assets/mask/（不放 public/，否则会同时被复制进 dist）。
-function inlineSvgMask() {
-  const cache = new Map();
-  const readSvg = (file) => {
-    if (cache.has(file)) return cache.get(file);
-    const svg = readFileSync(fileURLToPath(new URL(`./src/assets/mask/${file}`, import.meta.url)), 'utf8');
-    const encoded = svg
-      .replace(/<!--[\s\S]*?-->/g, '')     // 去注释
-      .replace(/>\s+</g, '><')             // 标签间空白
-      .replace(/\s{2,}/g, ' ')             // 连续空白压成一个
-      .trim()
-      .replace(/"/g, "'")
-      .replace(/%/g, '%25')                // 必须先编码 %，否则后面编码出的 %XX 会被二次编码
-      .replace(/#/g, '%23')                // url(#id) / stroke="#000" 的 # 不编码会当成 URL fragment
-      .replace(/</g, '%3C')
-      .replace(/>/g, '%3E');
-    const uri = `data:image/svg+xml,${encoded}`;
-    cache.set(file, uri);
-    return uri;
-  };
-  return {
-    name: 'inline-svg-mask',
-    enforce: 'pre',
-    transform(code, id) {
-      if (!/\.(css|scss|astro)\b/.test(id.replace(/\?.*$/, ''))) return null;
-      if (!code.includes('__inline-svg:')) return null;
-      return code.replace(/url\((['"]?)__inline-svg:([\w.-]+)\1\)/g, (_m, _q, file) => `url("${readSvg(file)}")`);
-    },
-  };
-}
 
 // ⚡️ 智能引号状态机（与 Layout.astro 的 smartQuotes 完全同一套逻辑，等长替换 1:1）。
 // 不依赖任何硬编码单词列表：只靠结构（前后字符 + 是否存在配对的闭引号）判断开引号 / 闭引号 / 撇号。
@@ -1161,7 +1124,7 @@ export default defineConfig({
     },
   },
   vite: {
-    plugins: [jianpuBravuraFont(), blogEditorApi(), inlineSvgMask(), blogHoldReload()],
+    plugins: [jianpuBravuraFont(), blogEditorApi(), blogHoldReload()],
     server: {
       watch: {
         ignored: ['**/public/images/**'],
