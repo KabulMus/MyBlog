@@ -384,10 +384,16 @@ body::after {
 
 @media (hover: hover) and (pointer: fine) {
     .theme-toggle-btn:hover,
-    .lang-toggle-btn:hover {
+    .theme-toggle-btn.is-pointer-hover,
+    .lang-toggle-btn:hover,
+    .lang-toggle-btn.is-pointer-hover {
         transform: scale(1.1); color: var(--primary-blue); box-shadow: var(--card-hover-shadow);
     }
 }
+
+/* 主题切换走 View Transition 时命中测试落在快照层，指针光标会短暂退回箭头；
+   指针真的停在切换按钮上时由脚本在根上加这个类把光标兜住。 */
+:root.is-pointer-over-toggle { cursor: pointer; }
 
 /* 太阳圆心路径变形为月牙；主题按钮不单独显示月亮 SVG。 */
 .theme-toggle-btn .icon-sun { display: flex; }

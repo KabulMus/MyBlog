@@ -76,6 +76,54 @@ function initTheme() {
     applyTheme(savedTheme || getSystemTheme());
 }
 
+// 主题切换走 View Transition 时命中测试落在快照层上，按钮会先收到 pointerout、转场结束才补回
+// pointerover，:hover 于是一掉一涨。这里不依赖 :hover，改用指针坐标自己判断是否悬停：
+// 指针事件在转场期间照常派发，所以外观始终跟手，快速移开也会立刻恢复。
+const POINTER_HOVER_CLASS = 'is-pointer-hover';
+const POINTER_CURSOR_CLASS = 'is-pointer-over-toggle';
+const POINTER_HOVER_SELECTOR = '.theme-toggle-btn, .lang-toggle-btn';
+
+function initPointerHover() {
+    const targets = Array.from(document.querySelectorAll(POINTER_HOVER_SELECTOR));
+    if (!targets.length) return;
+    let boxes = [];
+    const measure = () => {
+        boxes = targets.map((el) => {
+            const rect = el.getBoundingClientRect();
+            return {
+                el,
+                cx: rect.left + rect.width / 2,
+                cy: rect.top + rect.height / 2,
+                halfWidth: el.offsetWidth / 2,
+                halfHeight: el.offsetHeight / 2,
+            };
+        });
+    };
+    const update = (event) => {
+        if (event.pointerType === 'touch') return;
+        let overToggle = false;
+        for (const box of boxes) {
+            const dx = Math.abs(event.clientX - box.cx);
+            const dy = Math.abs(event.clientY - box.cy);
+            const inside = dx <= box.halfWidth && dy <= box.halfHeight;
+            box.el.classList.toggle(POINTER_HOVER_CLASS, inside);
+            overToggle = overToggle || inside;
+        }
+        // 转场期间命中测试落在快照层，指针光标会退回默认箭头；在根上补一个 pointer 兜住。
+        document.documentElement.classList.toggle(POINTER_CURSOR_CLASS, overToggle);
+    };
+    const clear = () => {
+        for (const box of boxes) box.el.classList.remove(POINTER_HOVER_CLASS);
+        document.documentElement.classList.remove(POINTER_CURSOR_CLASS);
+    };
+    measure();
+    document.addEventListener('pointermove', update, { passive: true });
+    document.addEventListener('pointerdown', update, { passive: true });
+    document.addEventListener('pointerleave', clear, { passive: true });
+    window.addEventListener('blur', clear);
+    window.addEventListener('resize', measure);
+}
+
 function toggleTheme() {
     const newTheme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -101,6 +149,7 @@ window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (ev
 });
 
 document.addEventListener('DOMContentLoaded', initTheme);
+document.addEventListener('DOMContentLoaded', initPointerHover);
 
 function toggleMenu(show) {
     const dropdown = document.getElementById('nav-dropdown');
