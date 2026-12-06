@@ -4,6 +4,7 @@ import '../styles/music.css'
 // ⚠️ 打印样式必须排在 main.css 之后：同权重的规则靠源码顺序定输赢
 import '../styles/print.css'
 import themeInitScript from '../vendor/theme-init.js?raw';
+import siteIcons from '../vendor/site-icons.json';
 import LikeButton from '../components/LikeButton.astro';
 import CopyrightCard from '../components/CopyrightCard.astro';
 import FontFaces from '../components/FontFaces.astro';
@@ -339,7 +340,7 @@ function getLangSwitchHref(pathname: string) {
 				</a>
 				<span class="mobile-rss-divider mobile-only" aria-hidden="true"></span>
 				<button class="menu-toggle mobile-only" onclick="toggleMenu()" aria-label={menuAriaLabel}>
-					<svg width="24" height="24" viewBox="0 0 48 48" fill="none"><path d="M7.94971 11.9497H39.9497"/><path d="M7.94971 23.9497H39.9497"/><path d="M7.94971 35.9497H39.9497"/></svg>
+					<Fragment set:html={siteIcons.menu} />
 				</button>
 			</div>
 
@@ -542,14 +543,14 @@ function getLangSwitchHref(pathname: string) {
 				<nav class="toc" id="toc" aria-label={isEnglishRoute ? 'Table of contents' : '目录'} data-pagefind-ignore></nav>
 			)}
 			{showTocPopup && (
-				<button class="toc-toggle-btn" id="toc-toggle" aria-label={isEnglishRoute ? 'Table of contents' : '目录'}>
-					<svg width="24" height="24" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
-						<path d="M8 28C10.2091 28 12 26.2091 12 24C12 21.7909 10.2091 20 8 20C5.79086 20 4 21.7909 4 24C4 26.2091 5.79086 28 8 28Z" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/>
-						<path d="M8 12C9.10457 12 10 11.1046 10 10C10 8.89543 9.10457 8 8 8C6.89543 8 6 8.89543 6 10C6 11.1046 6.89543 12 8 12Z" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/>
-						<path d="M8 40C9.10457 40 10 39.1046 10 38C10 36.8954 9.10457 36 8 36C6.89543 36 6 36.8954 6 38C6 39.1046 6.89543 40 8 40Z" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/>
-						<path d="M20 24H44" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-						<path d="M20 38H44" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-						<path d="M20 10H44" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+				<button class="toc-toggle-btn" id="toc-toggle" type="button" aria-label={isEnglishRoute ? 'Table of contents' : '目录'} aria-expanded="false" aria-controls="toc-popup">
+					<svg width="24" height="24" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+						<path class="toc-icon-mark" d="M8 28C10.2091 28 12 26.2091 12 24C12 21.7909 10.2091 20 8 20C5.79086 20 4 21.7909 4 24C4 26.2091 5.79086 28 8 28Z" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/>
+						<path class="toc-icon-mark" d="M8 12C9.10457 12 10 11.1046 10 10C10 8.89543 9.10457 8 8 8C6.89543 8 6 8.89543 6 10C6 11.1046 6.89543 12 8 12Z" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/>
+						<path class="toc-icon-mark" d="M8 40C9.10457 40 10 39.1046 10 38C10 36.8954 9.10457 36 8 36C6.89543 36 6 36.8954 6 38C6 39.1046 6.89543 40 8 40Z" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/>
+						<path class="toc-icon-line toc-icon-line--middle" d="M20 24H44" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+						<path class="toc-icon-line toc-icon-line--bottom" d="M20 38L44 38" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+						<path class="toc-icon-line toc-icon-line--top" d="M20 10L44 10" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
 					</svg>
 				</button>
 			)}
@@ -710,24 +711,12 @@ function getLangSwitchHref(pathname: string) {
 		</script>
 
 		<a href={langSwitchHref} class="lang-toggle-btn" aria-label={langSwitchLabel}>
-			<svg width="24" height="24" viewBox="0 0 48 48" fill="none">
-				<path d="M24 44.0002C35.0457 44.0002 44 35.0459 44 24.0002C44 12.9545 35.0457 4.00024 24 4.00024C12.9543 4.00024 4 12.9545 4 24.0002C4 35.0459 12.9543 44.0002 24 44.0002Z" stroke="currentColor" stroke-width="4" />
-				<path d="M6 30.9856C8.63192 32.041 10.5266 32.041 11.6839 30.9856C13.4199 29.4025 11.9219 24.5978 14.3532 23.2727C16.7844 21.9476 20.4886 27.8214 23.9508 25.8887C27.4129 23.9559 23.6246 18.8023 26.0272 16.713C28.4298 14.6237 31.554 16.98 32.1001 13.4865C32.6462 9.99304 29.5521 11.5082 28.9584 8.20693C28.5625 6.00611 28.5625 4.84884 28.9584 4.73511" stroke="currentColor" stroke-width="4" stroke-linecap="round" />
-				<path d="M29.0209 43.3505C27.1468 41.4325 26.4721 39.6497 26.9969 38.0019C27.7841 35.5303 29.0826 35.6764 29.6488 34.1482C30.2149 32.6199 28.6156 30.4433 32.1643 28.5826C34.5301 27.3421 37.783 28.7794 41.9228 32.8944" stroke="currentColor" stroke-width="4" stroke-linecap="round" />
-			</svg>
+			<Fragment set:html={siteIcons.globe} />
 		</a>
 
 		<button class="theme-toggle-btn" onclick="toggleTheme()" aria-label={themeAriaLabel}>
-			<span class="icon-sun">
-				<svg viewBox="0 0 48 48">
-					<path d="M9.15039 9.15088L11.3778 11.3783" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 24H6.15" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.15039 38.8495L11.3778 36.6221" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M38.8495 38.8495L36.6221 36.6221" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M44.9996 24H41.8496" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M38.8495 9.15088L36.6221 11.3783" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 3V6.15" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 36C30.6274 36 36 30.6274 36 24C36 17.3726 30.6274 12 24 12C17.3726 12 12 17.3726 12 24C12 30.6274 17.3726 36 24 36Z" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="M24 45.0001V41.8501" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-				</svg>
-			</span>
-			<span class="icon-moon">
-				<svg viewBox="0 0 48 48">
-					<path d="M28.0527 4.41085C22.5828 5.83695 18.5455 10.8106 18.5455 16.7273C18.5455 23.7564 24.2436 29.4545 31.2727 29.4545C37.1894 29.4545 42.1631 25.4172 43.5891 19.9473C43.8585 21.256 44 22.6115 44 24C44 35.0457 35.0457 44 24 44C12.9543 44 4 35.0457 4 24C4 12.9543 12.9543 4 24 4C25.3885 4 26.744 4.14149 28.0527 4.41085Z" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/>
-				</svg>
-			</span>
+			<span class="icon-sun" set:html={siteIcons.sun}></span>
+			<span class="icon-moon" set:html={siteIcons.moon}></span>
 		</button>
 	<script is:inline>
 		(function() {
@@ -1119,24 +1108,26 @@ function getLangSwitchHref(pathname: string) {
 				// 移动端：右上角按钮切换目录弹层
 				var toggleBtn = document.getElementById('toc-toggle');
 				if (toggleBtn && tocPopup) {
+					function setTocPopupOpen(open) {
+						toggleBtn.classList.toggle('active', open);
+						tocPopup.classList.toggle('active', open);
+						toggleBtn.setAttribute('aria-expanded', String(open));
+					}
 					toggleBtn.addEventListener('click', function(e) {
 						e.stopPropagation();
-						toggleBtn.classList.toggle('active');
-						tocPopup.classList.toggle('active');
+						setTocPopupOpen(!tocPopup.classList.contains('active'));
 					});
 					// 点击弹层内任一目录项后收起弹层
 					tocPopup.addEventListener('click', function(e) {
 						if (e.target.closest && e.target.closest('a')) {
-							toggleBtn.classList.remove('active');
-							tocPopup.classList.remove('active');
+							setTocPopupOpen(false);
 						}
 					});
 					document.addEventListener('click', function(e) {
 						if (tocPopup.classList.contains('active') &&
 							!tocPopup.contains(e.target) &&
 							!toggleBtn.contains(e.target)) {
-							toggleBtn.classList.remove('active');
-							tocPopup.classList.remove('active');
+							setTocPopupOpen(false);
 						}
 					});
 				}

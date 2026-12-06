@@ -3025,6 +3025,39 @@ html[lang='zh-CN'] .cat-filter-btn {
     stroke-linecap: round;
     stroke-linejoin: round;
 }
+.toc-toggle-btn .toc-icon-mark {
+    transform-box: fill-box;
+    transform-origin: center;
+    transition: opacity 500ms cubic-bezier(.2, .8, .2, 1), transform 500ms cubic-bezier(.2, .8, .2, 1);
+}
+.toc-toggle-btn.active .toc-icon-mark {
+    opacity: 0;
+    transform: scale(0.35);
+}
+.toc-toggle-btn .toc-icon-line {
+    transition: d 500ms cubic-bezier(.2, .8, .2, 1);
+}
+.toc-toggle-btn .toc-icon-line--middle {
+    transform-box: view-box;
+    transform-origin: center;
+    transition: transform 500ms cubic-bezier(.2, .8, .2, 1);
+}
+.toc-toggle-btn.active .toc-icon-line--middle { transform: scaleX(0); }
+@supports (d: path("M0 0")) {
+    .toc-toggle-btn.active .toc-icon-line--top { d: path("M10 10L38 38"); }
+    .toc-toggle-btn.active .toc-icon-line--bottom { d: path("M10 38L38 10"); }
+}
+@supports not (d: path("M0 0")) {
+    .toc-toggle-btn .toc-icon-line--top,
+    .toc-toggle-btn .toc-icon-line--bottom {
+        transform-box: fill-box;
+        transform-origin: center;
+        transition: transform 500ms cubic-bezier(.2, .8, .2, 1);
+    }
+
+    .toc-toggle-btn.active .toc-icon-line--top { transform: translate(-3.33px, 5.83px) rotate(45deg) scaleX(1.65); }
+    .toc-toggle-btn.active .toc-icon-line--bottom { transform: translate(-3.33px, -5.83px) rotate(-45deg) scaleX(1.65); }
+}
 @media (hover: hover) and (pointer: fine) {
     .toc-toggle-btn:hover {
         transform: scale(1.1);
@@ -3033,6 +3066,12 @@ html[lang='zh-CN'] .cat-filter-btn {
     }
 }
 .toc-toggle-btn.active { color: var(--primary-blue); }
+@media (prefers-reduced-motion: reduce) {
+    .toc-toggle-btn .toc-icon-mark,
+    .toc-toggle-btn .toc-icon-line {
+        transition: none;
+    }
+}
 
 /* 移动端目录弹层（参考 nav-dropdown，内部目录样式与桌面 .toc 完全一致） */
 .toc-popup {

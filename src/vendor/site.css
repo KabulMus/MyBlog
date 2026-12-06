@@ -159,7 +159,7 @@ icons {
     stroke-width: 4;
     stroke-linecap: round;
     stroke-linejoin: round;
-	transition: color 0.2s ease, font-weight 0.2s ease, stroke 0.2s ease, stroke-width 0.2s ease;
+	transition: color 500ms ease, font-weight 500ms ease, stroke 500ms ease, stroke-width 500ms ease;
 }
 
 /* 触屏设备（无悬停能力）不启用按钮 hover，避免点击后样式残留/卡住 */
@@ -170,6 +170,40 @@ icons {
 .menu-toggle.active { color: var(--primary-blue); stroke-width: 6; }
 
 .menu-toggle svg { width: 24px; height: 24px; stroke: currentColor; }
+
+.menu-toggle .menu-line {
+    transition: d 500ms cubic-bezier(.2, .8, .2, 1);
+}
+
+.menu-toggle .menu-line--middle {
+    transform-box: fill-box;
+    transform-origin: center;
+    transition: transform 500ms cubic-bezier(.2, .8, .2, 1);
+}
+
+.menu-toggle.active .menu-line--middle { transform: scaleX(0); }
+
+@supports (d: path("M0 0")) {
+    .menu-toggle.active .menu-line--top { d: path("M11.9497 11.9497L35.9497 35.9497"); }
+    .menu-toggle.active .menu-line--bottom { d: path("M11.9497 35.9497L35.9497 11.9497"); }
+}
+
+@supports not (d: path("M0 0")) {
+    .menu-toggle .menu-line--top,
+    .menu-toggle .menu-line--bottom {
+        transform-box: fill-box;
+        transform-origin: center;
+        transition: transform 500ms cubic-bezier(.2, .8, .2, 1);
+    }
+
+    .menu-toggle.active .menu-line--top { transform: translateY(6px) rotate(45deg) scaleX(1.06066); }
+    .menu-toggle.active .menu-line--bottom { transform: translateY(-6px) rotate(-45deg) scaleX(1.06066); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .menu-toggle .menu-line,
+    .menu-toggle .menu-line--middle { transition: none; }
+}
 
 .nav-links a {
 	text-decoration: none;
@@ -315,11 +349,51 @@ icons {
     }
 }
 
-/* 主题按钮双图标：CSS 按 data-theme 控制显隐（data-theme 由 head 首帧内联脚本设定，无 JS 替换闪烁） */
-.theme-toggle-btn .icon-sun { display: none; }
-.theme-toggle-btn .icon-moon { display: flex; }
-:root[data-theme='dark'] .theme-toggle-btn .icon-sun { display: flex; }
-:root[data-theme='dark'] .theme-toggle-btn .icon-moon { display: none; }
+/* 太阳圆心路径变形为月牙；主题按钮不单独显示月亮 SVG。 */
+.theme-toggle-btn .icon-sun { display: flex; }
+.theme-toggle-btn .icon-moon { display: none; }
+
+.theme-toggle-btn .sun-ray {
+    transition: d 500ms cubic-bezier(.4, 0, .2, 1), opacity 500ms cubic-bezier(.4, 0, .2, 1);
+}
+
+.theme-toggle-btn .sun-disc-ring,
+.theme-toggle-btn .sun-disc-notch {
+    transition: d 500ms cubic-bezier(.4, 0, .2, 1);
+}
+
+:root:not([data-theme='dark']) .theme-toggle-btn .sun-ray {
+    opacity: 0;
+}
+
+@supports (d: path("M0 0")) {
+    :root[data-theme='light'] .theme-toggle-btn .sun-ray--nw { d: path("M9.85786 9.85786L9.85786 9.85786"); }
+    :root[data-theme='light'] .theme-toggle-btn .sun-ray--w { d: path("M4 24L4 24"); }
+    :root[data-theme='light'] .theme-toggle-btn .sun-ray--sw { d: path("M9.85786 38.14214L9.85786 38.14214"); }
+    :root[data-theme='light'] .theme-toggle-btn .sun-ray--se { d: path("M38.14214 38.14214L38.14214 38.14214"); }
+    :root[data-theme='light'] .theme-toggle-btn .sun-ray--e { d: path("M44 24L44 24"); }
+    :root[data-theme='light'] .theme-toggle-btn .sun-ray--ne { d: path("M38.14214 9.85786L38.14214 9.85786"); }
+    :root[data-theme='light'] .theme-toggle-btn .sun-ray--n { d: path("M24 4L24 4"); }
+    :root[data-theme='light'] .theme-toggle-btn .sun-ray--s { d: path("M24 44L24 44"); }
+
+    :root[data-theme='light'] .theme-toggle-btn .sun-disc-ring {
+        d: path("M43.5891 19.9473C43.8585 21.256 44 22.6115 44 24C44 35.0457 35.0457 44 24 44C12.9543 44 4 35.0457 4 24C4 12.9543 12.9543 4 24 4C25.3885 4 26.744 4.14149 28.0527 4.41085");
+    }
+
+    :root[data-theme='light'] .theme-toggle-btn .sun-disc-notch {
+        d: path("M28.0527 4.41085C22.5828 5.83695 18.5455 10.8106 18.5455 16.7273C18.5455 23.7564 24.2436 29.4545 31.2727 29.4545C37.1894 29.4545 42.1631 25.4172 43.5891 19.9473");
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .theme-toggle-btn .icon-sun,
+    .theme-toggle-btn .icon-moon,
+    .theme-toggle-btn .sun-ray,
+    .theme-toggle-btn .sun-disc-ring,
+    .theme-toggle-btn .sun-disc-notch {
+        transition: none;
+    }
+}
 
 /* --- 5. 共享页脚 ---
    footer 容器本身的宽度/间距两站不同，留在各自样式表。 */
