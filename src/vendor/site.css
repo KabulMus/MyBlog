@@ -498,25 +498,26 @@ body::after {
     transition: d 500ms cubic-bezier(.4, 0, .2, 1) !important;
 }
 
-:root:not([data-theme='dark']) .theme-toggle-btn .sun-ray {
+/* 图标显示的是当前主题：亮色=太阳、暗色=月牙（把太阳圆心路径变形成月牙，不单独显示月亮 SVG）。 */
+:root[data-theme='dark'] .theme-toggle-btn .sun-ray {
     opacity: 0;
 }
 
 @supports (d: path("M0 0")) {
-    :root[data-theme='light'] .theme-toggle-btn .sun-ray--nw { d: path("M9.85786 9.85786L9.85786 9.85786"); }
-    :root[data-theme='light'] .theme-toggle-btn .sun-ray--w { d: path("M4 24L4 24"); }
-    :root[data-theme='light'] .theme-toggle-btn .sun-ray--sw { d: path("M9.85786 38.14214L9.85786 38.14214"); }
-    :root[data-theme='light'] .theme-toggle-btn .sun-ray--se { d: path("M38.14214 38.14214L38.14214 38.14214"); }
-    :root[data-theme='light'] .theme-toggle-btn .sun-ray--e { d: path("M44 24L44 24"); }
-    :root[data-theme='light'] .theme-toggle-btn .sun-ray--ne { d: path("M38.14214 9.85786L38.14214 9.85786"); }
-    :root[data-theme='light'] .theme-toggle-btn .sun-ray--n { d: path("M24 4L24 4"); }
-    :root[data-theme='light'] .theme-toggle-btn .sun-ray--s { d: path("M24 44L24 44"); }
+    :root[data-theme='dark'] .theme-toggle-btn .sun-ray--nw { d: path("M9.85786 9.85786L9.85786 9.85786"); }
+    :root[data-theme='dark'] .theme-toggle-btn .sun-ray--w { d: path("M4 24L4 24"); }
+    :root[data-theme='dark'] .theme-toggle-btn .sun-ray--sw { d: path("M9.85786 38.14214L9.85786 38.14214"); }
+    :root[data-theme='dark'] .theme-toggle-btn .sun-ray--se { d: path("M38.14214 38.14214L38.14214 38.14214"); }
+    :root[data-theme='dark'] .theme-toggle-btn .sun-ray--e { d: path("M44 24L44 24"); }
+    :root[data-theme='dark'] .theme-toggle-btn .sun-ray--ne { d: path("M38.14214 9.85786L38.14214 9.85786"); }
+    :root[data-theme='dark'] .theme-toggle-btn .sun-ray--n { d: path("M24 4L24 4"); }
+    :root[data-theme='dark'] .theme-toggle-btn .sun-ray--s { d: path("M24 44L24 44"); }
 
-    :root[data-theme='light'] .theme-toggle-btn .sun-disc-ring {
+    :root[data-theme='dark'] .theme-toggle-btn .sun-disc-ring {
         d: path("M43.5891 19.9473C43.8585 21.256 44 22.6115 44 24C44 35.0457 35.0457 44 24 44C12.9543 44 4 35.0457 4 24C4 12.9543 12.9543 4 24 4C25.3885 4 26.744 4.14149 28.0527 4.41085");
     }
 
-    :root[data-theme='light'] .theme-toggle-btn .sun-disc-notch {
+    :root[data-theme='dark'] .theme-toggle-btn .sun-disc-notch {
         d: path("M28.0527 4.41085C22.5828 5.83695 18.5455 10.8106 18.5455 16.7273C18.5455 23.7564 24.2436 29.4545 31.2727 29.4545C37.1894 29.4545 42.1631 25.4172 43.5891 19.9473");
     }
 }
