@@ -402,6 +402,81 @@ body::after {
     transition: d 500ms cubic-bezier(.4, 0, .2, 1);
 }
 
+/* 「可交互的行内文字」统一外观：注释触发词、点击复制文本共用这一套下划线。
+   跟正文字色走（36% 中性线），强调交给 hover；明暗主题都不用单独调。
+   换风格改 --site-underline-*；旧的 --annotation-underline-* 仍作为别名兼容。 */
+.site-annotation-trigger,
+.site-copy-trigger {
+    text-decoration-line: underline;
+    text-decoration-style: var(--site-underline-style, var(--annotation-underline-style, solid));
+    text-decoration-color: var(--site-underline-color, var(--annotation-underline-color, color-mix(in srgb, currentColor 36%, transparent)));
+    text-decoration-thickness: var(--site-underline-thickness, var(--annotation-underline-thickness, 1px));
+    text-underline-offset: var(--site-underline-offset, var(--annotation-underline-offset, 0.18em));
+    transition: text-decoration-color 160ms ease;
+}
+
+.site-annotation-trigger { cursor: help; }
+
+/* 点击复制用自绘光标：几何源自博客代码块那枚线性复制图标（同一套 24 网格），
+   补成实心版——两张竖长方形纸张错位叠放，后面那张往左上偏移，被前面那张盖住大半，只露出 L 形的一条边。
+   内部浅色 + 深色描边 + 一层略深的投影，浅底深底都压得住；热点落在前面那张纸张的中心。
+   不支持 SVG 光标的浏览器回退到系统 copy 光标。 */
+.site-copy-trigger {
+    cursor: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='25'%20height='25'%20viewBox='0%200%2024%2024'%3E%3Cdefs%3E%3Cfilter%20id='s'%20x='-25%'%20y='-25%'%20width='150%'%20height='150%'%3E%3CfeDropShadow%20dx='0'%20dy='0.7'%20stdDeviation='0.8'%20flood-color='%23000000'%20flood-opacity='0.5'/%3E%3C/filter%3E%3C/defs%3E%3Cg%20filter='url(%23s)'%3E%3Crect%20x='1.99'%20y='1.99'%20width='13.6'%20height='16.8'%20rx='4.6'%20ry='4.6'%20fill='%230b1220'/%3E%3Crect%20x='3.59'%20y='3.59'%20width='10.4'%20height='13.6'%20rx='3'%20ry='3'%20fill='%23f5f5f7'/%3E%3Crect%20x='6.55'%20y='6.55'%20width='13.6'%20height='16.8'%20rx='4.6'%20ry='4.6'%20fill='%230b1220'/%3E%3Crect%20x='8.15'%20y='8.15'%20width='10.4'%20height='13.6'%20rx='3'%20ry='3'%20fill='%23f5f5f7'/%3E%3C/g%3E%3C/svg%3E") 14 16, copy;
+}
+
+
+.site-annotation-trigger:hover,
+.site-annotation-trigger:focus-visible,
+.site-copy-trigger:hover,
+.site-copy-trigger:focus-visible {
+    --site-underline-color: var(--primary-blue);
+}
+
+.site-annotation-tooltip {
+    position: fixed;
+    z-index: 2000;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: min(28rem, calc(100vw - 24px));
+    max-height: min(50vh, 24rem);
+    overflow: auto;
+    padding: 0.65rem 0.85rem;
+    border: 1px solid var(--item-border);
+    border-radius: 0.75rem;
+    background: var(--card-bg);
+    color: var(--text-main);
+    box-shadow: var(--card-hover-shadow);
+    font: inherit;
+    font-size: 0.9rem;
+    line-height: 1.6;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(4px);
+    transition: opacity 140ms ease, transform 140ms ease, visibility 140ms;
+}
+
+.site-annotation-tooltip.is-visible {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+}
+
+.site-annotation-tooltip p {
+    margin: 0.2rem 0;
+}
+
+.site-annotation-tooltip a {
+    color: var(--primary-blue);
+}
+
+/* 悬浮窗里的句末号落在行末时同样压回半宽：
+   直接继承 body 那套特性（含站点自定义的变体特性），比重新列一遍更稳。
+   用独立类名，免得被正文那套行末脚本的 reset 顺手清掉。 */
+.site-annotation-tooltip .punct-full.site-annotation-line-end {
+    font-feature-settings: inherit;
+}
+
 :root[data-theme-switching] *,
 :root[data-theme-switching] *::before,
 :root[data-theme-switching] *::after {
@@ -458,6 +533,10 @@ body::after {
     ::view-transition-old(root),
     ::view-transition-new(root) {
         animation-duration: 0s;
+    }
+
+    .site-annotation-tooltip {
+        transition: none;
     }
 }
 
