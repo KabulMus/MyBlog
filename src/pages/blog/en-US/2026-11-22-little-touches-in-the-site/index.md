@@ -34,7 +34,7 @@ For more font info, see the [Info page](https://www.ethan929.com/info).
 
 ## Should there be a `space` between Chinese and Western text?
 
-> There is **no unified mandatory national standard** for spacing between Chinese and Western text; whether to add a space depends on typographic conventions and the writing context: in modern digital copy, technical documentation, and internet writing, a half-width space is usually recommended, but in formal publishing, theses, or some front-end typesetting, practices vary.　*——Gemini*
+> There is **no unified mandatory national standard** for spacing between Chinese and Western text; whether to add a space depends on typographic conventions and the writing context: in modern digital copy, technical documentation, and internet writing, a half-width space is usually recommended, but in formal publishing, theses, or some front-end typesetting, practices vary.　*—Gemini*
 
 I've always believed there should be spacing between Chinese and Western text—it's just that the way of adding it differs. In the early days of this site, I chose to add spaces manually for typesetting. Like:
 
@@ -54,7 +54,7 @@ That little bit of space adds some breathing room to the text!~
 
 > - **斜体** *(Xiétǐ)* is a font style achieved by slanting the typeface on top of the normal font style; it can refer to **true italics** or **oblique type**. *(translated from Chinese Wikipedia)*
 > - **Italic type** (or **italics**, plurale tantum) is a cursive font based on a stylised form of calligraphic handwriting. Owing to the influence from calligraphy, italics normally slant slightly to the right, *like so*. Different glyph shapes from roman type are usually used – another influence from calligraphy – and upper-case letters may have swashes, flourishes inspired by ornate calligraphy.
-> - **Oblique type** is a form of type that slants slightly to the right, used for the same purposes as italic type. Unlike italic type, however, it does not use different glyph shapes; it uses the same glyphs as roman type, except slanted.　*——Wikipedia*
+> - **Oblique type** is a form of type that slants slightly to the right, used for the same purposes as italic type. Unlike italic type, however, it does not use different glyph shapes; it uses the same glyphs as roman type, except slanted.　*—Wikipedia*
 
 ![](../../2026-11-22-little-touches-in-the-site/images/2026-11-22-roman-italic-oblique.webp){.img-md}
 *Roman type, Italic type and oblique type.</br>Source: Wikimedia Commons*
@@ -80,7 +80,7 @@ Given that "punctuation compression" is a rather time- and labor-intensive opera
 
 There are quite a lot of rules here—impossible to explain in a sentence or two. Better to just drop an excerpt (I recommend visiting the Chinese page to view the full Chinese layout):
 
-> 这确是先前所没有料想到的。现在我已经记不清当时是怎样一个感想，但和猫的感情却终于没有融和；到了北京，还因为它伤害了兔的儿女们，便旧隙夹新嫌，使出更辣的辣手。「仇猫」的话柄，也从此传扬开来。然而在现在，这些早已是过去的事了，我已经改变态度，对猫颇为客气，倘其万不得已，则赶走而已，决不打伤它们，更何况杀害。这是我近几年的进步。经验既多，一旦大悟，知道猫的偷鱼肉，拖小鸡，深夜大叫，人们自然十之九是憎恶的，而这憎恶是在猫身上。假如我出而为人们驱除这憎恶，打伤或杀害了它，它便立刻变为可怜，那憎恶倒移在我身上了。所以，目下的办法，是凡遇猫们捣乱，至于有人讨厌时，我便站出去，在门口大声叱曰：「嘘！滚！」小小平静，即回书房，这样，就长保著御侮保家的资格。其实这方法，中国的官兵就常在实做的，他们总不肯扫清土匪或扑灭敌人，因为这么一来，就要不被重视，甚至于因失其用处而被裁汰。我想，如果能将这方法推广应用，我大概也总可望成为所谓「指导青年」的「前辈」的罢，但现下也还未决心实践，正在研究而且推敲。　*——**Dawn Blossoms Plucked at Dusk** (Dogs, Cats, and Mice) by Lu Xun*
+> 这确是先前所没有料想到的。现在我已经记不清当时是怎样一个感想，但和猫的感情却终于没有融和；到了北京，还因为它伤害了兔的儿女们，便旧隙夹新嫌，使出更辣的辣手。「仇猫」的话柄，也从此传扬开来。然而在现在，这些早已是过去的事了，我已经改变态度，对猫颇为客气，倘其万不得已，则赶走而已，决不打伤它们，更何况杀害。这是我近几年的进步。经验既多，一旦大悟，知道猫的偷鱼肉，拖小鸡，深夜大叫，人们自然十之九是憎恶的，而这憎恶是在猫身上。假如我出而为人们驱除这憎恶，打伤或杀害了它，它便立刻变为可怜，那憎恶倒移在我身上了。所以，目下的办法，是凡遇猫们捣乱，至于有人讨厌时，我便站出去，在门口大声叱曰：「嘘！滚！」小小平静，即回书房，这样，就长保著御侮保家的资格。其实这方法，中国的官兵就常在实做的，他们总不肯扫清土匪或扑灭敌人，因为这么一来，就要不被重视，甚至于因失其用处而被裁汰。我想，如果能将这方法推广应用，我大概也总可望成为所谓「指导青年」的「前辈」的罢，但现下也还未决心实践，正在研究而且推敲。　*—Lu Xun, Dawn Blossoms Plucked at Dusk (*"Dogs, Cats, and Mice"*)*
 
 Not bad, right?🤓
 
@@ -100,7 +100,7 @@ So what's the simplest fix for this situation? Aha~ just use corner brackets `�
 
 Now some friends will ask: hey, doesn't English have straight quotes `"`? Just use those for English and curly quotes for Chinese—problem solved, right?
 
-That is indeed one approach, but unfortunately, straight quotes are often called "**dumb quotes**" in English typography... ~~but I want to prove I'm not dumb~~. Setting that aside, even with this approach you'd still have to build a special font whitelist for curly quotes. But since I want to prove I'm not dumb, I once again invoked my money power<sup>here we go again</sup> and ordered DeepSeek to write the smart curly quote logic.
+That is indeed one approach, but unfortunately, straight quotes are often called "**dumb quotes**" in English typography... ~~but I want to prove I'm not dumb.~~ Setting that aside, even with this approach you'd still have to build a special font whitelist for curly quotes. But since I want to prove I'm not dumb, I once again invoked my money power<sup>here we go again</sup> and ordered DeepSeek to write the smart curly quote logic.
 
 After a long time debugging, it now basically matches perfectly.
 
