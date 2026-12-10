@@ -2,12 +2,15 @@
 // ⚠️ 只在 Node 侧使用（编辑器路由只在 dev 下挂载，见 astro.config.mjs）。
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
+// frontmatter 的解析/写回与浏览器侧（/admin 的源码视图）共用一份：两边规则不能漂移
+import { FM_ORDER, parseFrontmatter, serializeFrontmatter } from '../../src/lib/frontmatter.mjs';
+
+export { FM_ORDER, parseFrontmatter, serializeFrontmatter };
 
 const BLOG_ROOT = join('src', 'pages', 'blog');
 
 /** 吐槽（rant）的体裁标记：跟 src/config/tags.ts 的 RANT_TAG 是同一个词 */
 export const RANT_TAG = 'rant';
-
 /** 六个内容目录（中文/英文 × 成篇/吐槽 + 草稿），顺序 = 编辑器下拉里的展示顺序 */
 export const POST_DIRS = [
   { dir: BLOG_ROOT, lang: 'zh', draft: false },
@@ -17,9 +20,6 @@ export const POST_DIRS = [
   { dir: join(BLOG_ROOT, 'drafts'), lang: 'zh', draft: true },
   { dir: join(BLOG_ROOT, 'en-US', 'drafts'), lang: 'en', draft: true },
 ];
-
-/** frontmatter 字段顺序（写回时保持一致，避免 YAML 抖动） */
-export const FM_ORDER = ['layout', 'title', 'author', 'date', 'image', 'imageCredit', 'draft', 'ai', 'category', 'tags', 'warning', 'score'];
 
 const toPosix = (p) => p.split(sep).join('/');
 
@@ -61,71 +61,6 @@ export function postUrl(relPath) {
   return '/' + posix.replace(/^src\/pages\//, '').replace(/(?:\/index)?\.md$/, '');
 }
 
-/**
- * YAML 单引号字符串的转义规则：里面的撇号**写两遍**（`''`）。
- * ⚠️ 以前这里写的是 `\'`（反斜杠转义）—— 那是**非法 YAML**：只有下面那个「极简解析」认，
- *    js-yaml（Astro 解析 frontmatter 用的）会直接报 `bad indentation of a mapping entry`，
- *    整篇路由 500。标题里带一个撇号就能踩到（踩过）。
- */
-const quoteYaml = (v) => `'${String(v).replace(/'/g, "''")}'`;
-
-/** 反向：剥掉外层引号，再把 `''` 还原成 `'`（顺手认老的 `\'` 写法，历史文件还能读正） */
-const unquoteYaml = (s) => s.replace(/^['"]|['"]$/g, '').replace(/''/g, "'").replace(/\\'/g, "'");
-
-function parseScalar(s) {
-  if (s === '') return '';
-  if (s === 'true') return true;
-  if (s === 'false') return false;
-  const arr = /^\[([\s\S]*)\]$/.exec(s);
-  if (arr) {
-    return arr[1]
-      .split(',')
-      .map((x) => x.trim())
-      .filter(Boolean)
-      .map((x) => unquoteYaml(x));
-  }
-  return unquoteYaml(s);
-}
-
-/**
- * 极简 frontmatter 解析：只覆盖本站用到的形状
- * （引号字符串 / 布尔 / `['a', 'b']` 行内数组 / YAML 的 `- item` 列表）
- */
-export function parseFrontmatter(raw) {
-  const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(raw);
-  if (!m) return { data: {}, body: raw, hasFrontmatter: false };
-  const lines = m[1].split(/\r?\n/);
-  const data = {};
-  for (let i = 0; i < lines.length; i++) {
-    const kv = /^([A-Za-z_][\w-]*)\s*:\s*(.*)$/.exec(lines[i]);
-    if (!kv) continue;
-    const key = kv[1];
-    const value = kv[2].trim();
-    if (value === '') {
-      const items = [];
-      while (i + 1 < lines.length && /^\s*-\s+/.test(lines[i + 1])) {
-        items.push(parseScalar(lines[++i].replace(/^\s*-\s+/, '').trim()));
-      }
-      data[key] = items.length ? items : '';
-    } else {
-      data[key] = parseScalar(value);
-    }
-  }
-  return { data, body: raw.slice(m[0].length), hasFrontmatter: true };
-}
-
-/** 把 frontmatter 写回（字段顺序固定，数组用 `['a', 'b']` 行内形式 —— 与 new-post.mjs 一致） */
-export function serializeFrontmatter(data) {
-  const keys = [...FM_ORDER.filter((k) => k in data), ...Object.keys(data).filter((k) => !FM_ORDER.includes(k))];
-  const out = keys.map((key) => {
-    const v = data[key];
-    if (Array.isArray(v)) return `${key}: [${v.map((x) => quoteYaml(x)).join(', ')}]`;
-    if (typeof v === 'boolean') return `${key}: ${v}`;
-    if (v === '' || v === null || v === undefined) return null;
-    return `${key}: ${quoteYaml(v)}`;
-  });
-  return '---\n' + out.filter(Boolean).join('\n') + '\n---\n';
-}
 
 function readMeta(relPath) {
   const raw = readFileSync(relPath, 'utf8');

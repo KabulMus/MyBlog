@@ -8,6 +8,7 @@
 import { Node } from '@tiptap/core';
 import { createBlockNodeView, CAPTION_LINE_RE } from './block-views.js';
 import { INLINE_TAG_MARKS, RT_TAGS } from './inline-extensions.js';
+import { encodeInlineMath, repairInlineMathForSave } from './inline-math.js';
 
 const FENCE_RE = /^(\s*)(`{3,}|~{3,})(.*)$/;
 const HTML_BLOCK_RE = /^<([a-zA-Z][\w-]*|\/[a-zA-Z][\w-]*|!--|!DOCTYPE)/;
@@ -16,6 +17,10 @@ const SENTINEL_RE = /^\s*ZZRAWSENTINEL(\d+)ZZ\s*$/;
 // \$ 先换成私用区字符再交给解析器：markdown-it 会把 \$ 解成裸 $，而本站的 remark-math 把 $ 当公式定界符 ⇒
 // 不保护的话「(≈ \$400–\$1,400)」会变成公式。（U+E000 不会被 markdown 序列化器转义）
 const DALLAR = '\uE000';
+// rawBlock 的源文在序列化时被这对标记裹住：那段一个字符都不能动
+// （代码围栏里也可能出现 `$…$`，不能被行内公式的还原逻辑碰）。
+const RAW_VERBATIM_OPEN = '\uE002';
+const RAW_VERBATIM_CLOSE = '\uE003';
 // ⚠️ 占位符必须用「标点」字符包裹（U+203A）：markdown-it 的强调 flanking 判定把私用区字符
 //    既不当空格也不当标点，直接贴若在 `**xxx**` / `*xxx <sup>y</sup>*` 边上会把强调弄丢。
 const TOK = '\u203A';
@@ -40,8 +45,10 @@ const protectInline = (text) => {
 		return TOK + (savedInline.length - 1) + TOK;
 	};
 	const stack = []; // 配对的标签栈（按名字找最近的同名开标签）
-	return text
-		.replace(/\\\$/g, DALLAR)
+	// ⚠️ 行内公式的保护要**最先**做（\$ 之外）：算上 `<b>`、`[^1]` 这类东西 ——
+	//    公式里的 `<b>` 是「小于 b」不是 HTML 标签，`[^1]` 也不是脚注。
+	const mathProtected = encodeInlineMath(text.replace(/\\\$/g, DALLAR));
+	return mathProtected
 		.replace(FOOTNOTE_RE, (m) => {
 			savedInline.push({ type: 'footnote', raw: m, label: m.slice(2, -1) });
 			return TOK + (savedInline.length - 1) + TOK;
@@ -105,7 +112,7 @@ export const RawBlock = Node.create({
 		return {
 			markdown: {
 				serialize(state, node) {
-					state.write(node.attrs.source);
+					state.write(RAW_VERBATIM_OPEN + node.attrs.source + RAW_VERBATIM_CLOSE);
 					state.closeBlock(node);
 				},
 				parse: {},
@@ -291,6 +298,26 @@ function applyInlineRich(editor) {
 	if (tr.docChanged) editor.view.dispatch(tr);
 }
 
+/**
+ * 字面量美元符号（原文写的 `\\$`）在解析期用 U+E000 顶着（见 protectInline），
+ * 这里在文档里把它换回**真正的两个字符** `\` + `$`：
+ *   · 编辑器里那个反斜杠由装饰藏起来（.md-dollar-escape），看到的就是正文样式的 `$`；
+ *   · 存回去的时候序列化器写成 `\\\\$`，dumpBody 再修回 `\\$`。
+ * 不换的话文档里会留一个私用区字符 —— 编辑器画面是豆腐块，复制出去也是废字符。
+ */
+function expandEscapedDollars(editor) {
+	const positions = [];
+	editor.state.doc.descendants((node, pos) => {
+		if (!node.isText || !node.text || node.text.indexOf(DALLAR) < 0) return true;
+		for (let i = 0; i < node.text.length; i++) if (node.text[i] === DALLAR) positions.push(pos + i);
+		return true;
+	});
+	if (!positions.length) return;
+	let tr = editor.state.tr;
+	for (const pos of positions.reverse()) tr = tr.insertText('\\$', pos, pos + 1);
+	editor.view.dispatch(tr);
+}
+
 /** 正文 → 编辑器（顺带返回切分结果，便于排查） */
 export function loadBody(editor, body) {
 	savedInline = [];
@@ -298,13 +325,39 @@ export function loadBody(editor, body) {
 	editor.commands.setContent(partsToMarkdown(parts), { emitUpdate: false });
 	applySentinels(editor, parts);
 	applyInlineRich(editor);
+	expandEscapedDollars(editor);
 	return parts;
+}
+
+/**
+ * 只处理 rawBlock **之外**的文字（那段被序列化器用标记裹着）。
+ * 代码围栏 / ABC 乐谱里也会有 `$…$` 之类的东西，绝不能被行内公式的还原逻辑碰到。
+ */
+function mapOutsideRaw(text, transform) {
+	let out = '';
+	let i = 0;
+	while (i < text.length) {
+		const start = text.indexOf(RAW_VERBATIM_OPEN, i);
+		if (start < 0) {
+			out += transform(text.slice(i));
+			break;
+		}
+		out += transform(text.slice(i, start));
+		const end = text.indexOf(RAW_VERBATIM_CLOSE, start + 1);
+		if (end < 0) {
+			out += text.slice(start + 1); // 万一没闭合：去掉标记，内容照抄
+			break;
+		}
+		out += text.slice(start + 1, end);
+		i = end + 1;
+	}
+	return out;
 }
 
 /** 编辑器 → 正文 */
 export function dumpBody(editor) {
 	const md = editor.storage.markdown.getMarkdown();
-	return restoreInline(md)
+	return restoreInline(mapOutsideRaw(md, repairInlineMathForSave))
 		// 序列化器把硬换行写成行尾 `\`，本站正文习惯是两个空格 ⇒ 改回两个空格
 		.replace(/\\\n/g, '  \n');
 }
@@ -314,6 +367,9 @@ export function normalize(text) {
 	return String(text)
 		.replace(/\r\n?/g, '\n')
 		.replace(/[ \t]+$/gm, '')
+		// 落单的 `$` 会被 dumpBody 自动写成 `\$`（免得日后跟别的 `$` 凑成公式），
+		// 两者渲染完全一样 ⇒ 比较时不算改动，否则自检页会为每个「价格 $1,234」报红。
+		.replace(/\\(?=\$)/g, '')
 		.replace(/\n{3,}/g, '\n\n')
 		.trim();
 }

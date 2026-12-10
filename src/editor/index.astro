@@ -250,7 +250,9 @@ const editorConfig = {
 					<button type="button" data-insert="math" aria-label="公式"><svg width="15" height="15" viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M40 9L37 6H8L26 24L8 42H37L40 39" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" /></svg></button>
 				</div>
 				<div class="editor-doc" id="doc"></div>
-				<pre class="editor-source" id="source-view" hidden></pre>
+				<!-- 源码视图：可直接改（textarea）。改了之后保存就按这里的原文整份写回，
+				     「回到正文」则先解析 frontmatter 再重建富文本，两边不会各写一份。 -->
+				<textarea class="editor-source" id="source-view" hidden spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Markdown 源码（可直接编辑）"></textarea>
 			</section>
 
 			<section class="editor-pane editor-pane--preview" id="preview-pane" aria-label="预览区">
@@ -374,6 +376,8 @@ const editorConfig = {
 			import { Editor } from '@tiptap/core';
 			import { loadBody, dumpBody } from './md/markdown-io.js';
 			import { editorExtensions } from './md/extensions.js';
+			// frontmatter 的解析/写回跟 Node 侧（/__editor/api）共用一份：源码视图可以直接改它
+			import { parseFrontmatter, serializeFrontmatter } from '../lib/frontmatter.mjs';
 			// 图片转码 + 上传（正文粘贴/拖入、题图上传、图片卡片里的按钮共用这一份）
 			import { requestImageName, uploadImage, setUploadPostPath } from './md/upload-image.js';
 			// 音乐卡片的平台链接补全要跟着文章语言走（Apple Music 的 /cn/ 和 /us/）
@@ -405,7 +409,7 @@ const editorConfig = {
 			const postDateFilter = el<HTMLInputElement>('post-date-filter');
 			const postDateClear = el<HTMLButtonElement>('post-date-clear');
 			const postList = el<HTMLDivElement>('post-list');
-			const sourceView = el<HTMLPreElement>('source-view');
+			const sourceView = el<HTMLTextAreaElement>('source-view');
 			const frame = el<HTMLIFrameElement>('preview');
 			const previewBtn = el<HTMLButtonElement>('preview-btn');
 			const previewPane = el<HTMLElement>('preview-pane');
@@ -445,6 +449,8 @@ const editorConfig = {
 			let dirty = false;
 			let lang: 'zh' | 'en' = 'zh';
 			let toastTimer = 0;
+			/** 源码视图里改过、还没落到富文本 / 磁盘上的标记：保存时按 textarea 原文整份写回 */
+			let sourceDirty = false;
 
 			const strArray = (v: unknown): string[] => (Array.isArray(v) ? (v as string[]) : typeof v === 'string' && v ? [v] : []);
 			const esc = (s: string) => s.replace(/[&<>"']/g, (c) => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as Record<string, string>)[c]);
@@ -1999,6 +2005,20 @@ const editorConfig = {
 			}
 
 			// ── 载入 / 保存 ──────────────────────────────────────────
+			/** 把 frontmatter 灌进左侧表单（载入文章、以及「源码里改完 frontmatter 回到正文」共用） */
+			function fillFormFromFrontmatter(path: string) {
+				authorInput.value = String(frontmatter.author ?? '');
+				titleInput.value = String(frontmatter.title ?? '');
+				dateInput.value = String(frontmatter.date ?? '').slice(0, 16);
+				slugInput.value = slugOfPath(path);
+				imageInput.value = String(frontmatter.image ?? '');
+				creditInput.value = String(frontmatter.imageCredit ?? '');
+				scoreInput.value = String(frontmatter.score ?? '');
+				syncCreditRow();
+				syncScoreRow();
+				renderChips(); // 含「标记」那一行（草稿 / AI）
+			}
+
 			async function loadPost(path: string) {
 				if (!path) return;
 				const res = await fetch(api('/post?path=' + encodeURIComponent(path)));
@@ -2011,23 +2031,14 @@ const editorConfig = {
 				lang = (posts.find((p) => p.path === path)?.lang ?? 'zh') as 'zh' | 'en';
 				// 正文样式（.typography-body）有 html[lang] 分支（中/英字体、中文斜体）⇒ 跟着文章语言切
 				document.documentElement.lang = lang === 'en' ? 'en-US' : 'zh-CN';
-				authorInput.value = String(frontmatter.author ?? '');
 				const p = posts.find((x) => x.path === path);
 				metaEl.innerHTML = p ? fmtLanguage(p) : '';
 				setPostPath(path); // 下拉触发器上那行字 + 菜单里的选中态
-
-				titleInput.value = String(frontmatter.title ?? '');
-				dateInput.value = String(frontmatter.date ?? '').slice(0, 16);
-				slugInput.value = slugOfPath(path);
-				imageInput.value = String(frontmatter.image ?? '');
-				creditInput.value = String(frontmatter.imageCredit ?? '');
-				scoreInput.value = String(frontmatter.score ?? '');
-				syncCreditRow();
-				syncScoreRow();
-				renderChips(); // 含「标记」那一行（草稿 / AI）
+				fillFormFromFrontmatter(path);
 
 				loadBody(editor, detail.body);
-				sourceView.textContent = detail.raw;
+				sourceView.value = detail.raw;
+				sourceDirty = false;
 				setDirty(false);
 				delBtn.disabled = false;
 				syncToolbar();
@@ -2069,12 +2080,20 @@ const editorConfig = {
 				if (!current) return false;
 				const target = current.path;
 				saveBtn.disabled = true;
-				const body = dumpBody(editor);
-				const res = await fetch(api('/post'), {
-					method: 'PUT',
-					headers: { 'content-type': 'application/json' },
-					body: JSON.stringify({ path: target, frontmatter, body }),
-				});
+				// 源码视图改过 ⇒ **原文照抄**整份写回（走 content）；否则走表单 frontmatter + 富文本正文。
+				// ⚠️ 两条路都只写一份：绝不把 textarea 里的原文再过一遍富文本导出，那会把用户手写的格式揉平。
+				const fromSource = sourceDirty;
+				const res = fromSource
+					? await fetch(api('/post'), {
+						method: 'PUT',
+						headers: { 'content-type': 'application/json' },
+						body: JSON.stringify({ path: target, content: sourceView.value }),
+					})
+					: await fetch(api('/post'), {
+						method: 'PUT',
+						headers: { 'content-type': 'application/json' },
+						body: JSON.stringify({ path: target, frontmatter, body: dumpBody(editor) }),
+					});
 				const out = (await res.json()) as { error?: string; bytes?: number };
 				if (!res.ok) { toast('保存失败：' + (out.error ?? res.status), 'err'); saveBtn.disabled = false; return false; }
 
@@ -2083,16 +2102,46 @@ const editorConfig = {
 					current = (await afterRes.json()) as PostDetail;
 					setUploadPostPath(current.path);
 					setMusicLang(current.path.includes('/en-US/') ? 'en' : 'zh');
-					sourceView.textContent = current.raw;
+					sourceView.value = current.raw;
 					const length = current.raw.length;
 					toast(`已保存到 ${postDisplayName(target)}（${length} 字符）`);
 				} else {
 					toast('已保存');
 				}
+				sourceDirty = false;
 				setDirty(false);
 				reloadPreview();
 				window.setTimeout(reloadPreview, 800); // Astro 热更新后再刷一次更稳
 				return true;
+			}
+
+			const sourceMode = () => !sourceView.hidden;
+
+			/** 当前文章在源码视图里的样子：frontmatter 走共用序列化、正文走编辑器导出 —— 跟保存写出来的一致 */
+			const currentSourceText = () => serializeFrontmatter(frontmatter) + '\n' + dumpBody(editor);
+
+			/**
+			 * 进源码视图。
+			 * · 富文本没有未保存改动 ⇒ 直接给磁盘上的原文（一个字符都不动，方便对照）；
+			 * · 有未保存改动 ⇒ 先把「表单 frontmatter + 导出的正文」摊成源码，免得切个视图就把改动丢了。
+			 */
+			function enterSourceMode() {
+				sourceView.value = !current ? '' : dirty ? currentSourceText() : current.raw;
+				sourceDirty = false;
+			}
+
+			/**
+			 * 从源码视图回到正文：把 textarea 的内容解析回 frontmatter + 正文，重建富文本与表单。
+			 * （源码是「原文」⇒ 这里只做解析，不做任何改写；之后的保存仍走富文本那条路。）
+			 */
+			function applySourceToDoc() {
+				if (!sourceDirty || !current) return;
+				const { data, body } = parseFrontmatter(sourceView.value);
+				frontmatter = { ...data };
+				fillFormFromFrontmatter(current.path);
+				loadBody(editor, body);
+				sourceDirty = false;
+				setDirty(true); // 富文本现在跟磁盘上的不一致了
 			}
 
 			/**
@@ -2220,7 +2269,8 @@ const editorConfig = {
 				frame.src = 'about:blank';
 				renderChips();
 				editor.commands.clearContent();
-				sourceView.textContent = '';
+				sourceView.value = '';
+				sourceDirty = false;
 				setDirty(false);
 				syncToolbar();
 				syncTrBtn();
@@ -2248,6 +2298,8 @@ const editorConfig = {
 				// ⚠️ hidden 在这个 DOM lib 里的类型是 `boolean | 'until-found'` ⇒ 先收成真布尔，
 				//    否则下面 classList.toggle 的第二个参数过不了类型检查（也顺便让意图更明确）。
 				const showSource: boolean = sourceView.hidden === true;
+				if (showSource) enterSourceMode();
+				else applySourceToDoc(); // 源码里改过的先落进富文本，再切回去
 				sourceView.hidden = !showSource;
 				docHost.hidden = showSource;
 				el<HTMLDivElement>('toolbar').hidden = showSource;
@@ -2256,7 +2308,22 @@ const editorConfig = {
 				sourceBtn.classList.toggle('is-on', showSource);
 				sourceBtn.setAttribute('aria-pressed', String(showSource));
 				sourceBtn.setAttribute('aria-label', showSource ? '回到正文' : '源码');
-				if (showSource) sourceView.textContent = current?.raw ?? '';
+				if (showSource) sourceView.focus();
+			});
+
+			// 源码视图可直接编辑：敲一下就标脏（保存按钮 / Ctrl+S 走 save() 的 content 分支）
+			sourceView.addEventListener('input', () => {
+				sourceDirty = true;
+				setDirty(true);
+			});
+			// Tab 当缩进用（源码里写代码块/列表要对齐）：插两个空格，不跳走焦点
+			sourceView.addEventListener('keydown', (e) => {
+				if (e.key !== 'Tab' || e.ctrlKey || e.metaKey || e.altKey) return;
+				e.preventDefault();
+				const start = sourceView.selectionStart;
+				const end = sourceView.selectionEnd;
+				sourceView.setRangeText('  ', start, end, 'end');
+				sourceView.dispatchEvent(new Event('input', { bubbles: true }));
 			});
 
 			document.addEventListener('keydown', (e) => {

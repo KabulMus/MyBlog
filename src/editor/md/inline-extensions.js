@@ -15,6 +15,7 @@ import { Extension, Mark, Node } from '@tiptap/core';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { SENTENCE_END, CLOSERS, BOUNDARY, FOOTNOTE, keepsFullWidth, keepsFullWidthCloser } from '../../lib/punct-width.mjs';
+import { INLINE_CODE_MASK, scanInlineMath } from './inline-math.js';
 
 /** 能当「真格式」用的行内 HTML 标签（markdown-io 那边也按这个名单识别成对标签）
  *  ⚠️ 加新标签前先想清楚「会不会叠在同一段文字上」：这里每个标签都用 htmlInline 这一种 mark，
@@ -418,6 +419,72 @@ export const PunctFullWidth = Extension.create({
 							window.removeEventListener('resize', schedule);
 						},
 					};
+				},
+			}),
+		];
+	},
+});
+
+/**
+ * 行内公式的**视觉**标记（纯装饰，不进文档 ⇒ 序列化、往返自检都不受影响）：
+ *   · `$…$` 整段套一个「代码片」那样的浅底框 —— 一眼能看出哪段会被 KaTeX 吃掉；
+ *   · 字面量美元 `\$` 的那个反斜杠藏起来 —— 画面上就是正文样式的 `$`。
+ *
+ * 判定规则与 markdown-io 的往返层共用 src/editor/md/inline-math.js，免得「以为在公式里」
+ * 和「真的在公式里」两套标准（漂移的后果是画面骗人）。
+ */
+const inlineMathKey = new PluginKey('inlineMathMarks');
+
+export const InlineMathMarks = Extension.create({
+	name: 'inlineMathMarks',
+	addProseMirrorPlugins() {
+		return [
+			new Plugin({
+				key: inlineMathKey,
+				props: {
+					decorations(state) {
+						const decos = [];
+						state.doc.descendants((block, blockPos) => {
+							if (!block.isTextblock || block.type.name === 'codeBlock' || block.type.name === 'pre') return true;
+							// 摊平整块文字，顺便记下每个字符的文档位置（跨 mark 的 span 也能一次套住）
+							let text = '';
+							const cells = [];
+							block.descendants((node, pos) => {
+								if (!node.isText) {
+									text += '\u0002'; // 原子节点（脚注引用等）：当边界，公式不会跨过它
+									cells.push(null);
+									return true;
+								}
+								// 行内代码里的 `$` 不算定界符：字符换成遮罩占位符（等长 ⇒ 下标不错位），位置记 null
+								// ⇒ 只要 span 碰到行内代码就不上框（站点那边代码是独立的构造，也吃不到公式）。
+								if (node.marks.some((m) => m.type.name === 'code')) {
+									text += INLINE_CODE_MASK.repeat(node.text.length);
+									for (let i = 0; i < node.text.length; i++) cells.push(null);
+									return true;
+								}
+								const start = blockPos + 1 + pos;
+								for (let i = 0; i < node.text.length; i++) {
+									text += node.text[i];
+									cells.push(start + i);
+								}
+								return true;
+							});
+							const { spans, escapes } = scanInlineMath(text);
+							for (const span of spans) {
+								const from = cells[span.start];
+								const to = cells[span.end - 1];
+								if (from == null || to == null) continue;
+								decos.push(Decoration.inline(from, to + 1, { class: 'md-inline-math' }));
+							}
+							for (const at of escapes) {
+								const pos = cells[at];
+								if (pos == null) continue;
+								decos.push(Decoration.inline(pos, pos + 1, { class: 'md-dollar-escape' }));
+							}
+							return true;
+						});
+						return DecorationSet.create(state.doc, decos);
+					},
 				},
 			}),
 		];

@@ -6,7 +6,7 @@
 import StarterKit from '@tiptap/starter-kit';
 import { Markdown } from 'tiptap-markdown';
 import { RawBlock } from './markdown-io.js';
-import { FootnoteDefGuard, FootnoteRef, FootnoteRenumber, HtmlInline, HtmlInlineRt } from './inline-extensions.js';
+import { FootnoteDefGuard, FootnoteRef, FootnoteRenumber, HtmlInline, HtmlInlineRt, InlineMathMarks } from './inline-extensions.js';
 import { ListTaskItem, ListTaskList } from './list-extensions.js';
 
 export const editorExtensions = [
@@ -32,6 +32,8 @@ export const editorExtensions = [
 	FootnoteDefGuard,
 	// 自动编号：按正文里引用的出现顺序重排 [^N]（编辑器里就不会出现 1-3-2 这种编号）
 	FootnoteRenumber,
+	// 行内公式的视觉标记：`$…$` 套代码片那样的浅底框、`\$` 的反斜杠藏起来（纯装饰）
+	InlineMathMarks,
 	// 任务列表：自己接了一层序列化（项间不插空行）
 	ListTaskList,
 	ListTaskItem.configure({ nested: true }),

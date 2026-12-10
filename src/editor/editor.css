@@ -466,6 +466,7 @@ html[data-theme='dark'] .theme-switch .icon-moon { display: inline-flex; }
 .editor-source {
 	flex: 1 1 auto;
 	min-height: 0;
+	width: 100%;
 	margin: 0;
 	padding: 12px 14px;
 	overflow: auto;
@@ -477,6 +478,20 @@ html[data-theme='dark'] .theme-switch .icon-moon { display: inline-flex; }
 	tab-size: 2;
 	/* 代码区：连字关掉（同上，必须显式给 0：normal 会让默认开启的 calt 继续生效） */
 	font-feature-settings: 'liga' 0, 'calt' 0;
+	/* 它是 <textarea>（源码可以直接改）：去掉控件默认那套外观，看着仍像一块代码区 */
+	box-sizing: border-box;
+	border: 0;
+	border-radius: 0;
+	resize: none;
+	background: transparent;
+	color: var(--text-main);
+	outline: none;
+	display: block;
+}
+
+/* 光标在源码区里时给左侧一点点主色提示（不抢眼，只是「这里是可编辑的」） */
+.editor-source:focus {
+	box-shadow: inset 2px 0 0 var(--primary-blue);
 }
 
 .editor-frame {
@@ -485,6 +500,14 @@ html[data-theme='dark'] .theme-switch .icon-moon { display: inline-flex; }
 	min-height: 0;
 	border: 0;
 	background: var(--bg-light);
+}
+
+/* ⚠️ `hidden` 属性只是 UA 的 display:none —— 作者样式里给同一元素写了 display:flex（表单/工具条都是）
+   就会把它盖掉，于是「源码视图」并没有真的把表单和工具条藏起来（踩过）。这里补一条更硬的。 */
+.editor-form[hidden],
+.editor-toolbar[hidden],
+.editor-source[hidden] {
+	display: none !important;
 }
 
 /* 右下角的预览按钮（触屏也用得上 ⇒ 48px 圆形，跟站点那几枚浮动按钮同一套：卡片底 + 描边 + 阴影） */
@@ -1045,6 +1068,25 @@ html.is-card-dragging { user-select: none; }
 /* ── 行内特殊样式的补充样式 ────────────────────────────
    <mark> <sup> <sub> <kbd> 的样式 main.css 里已有（.typography-body …），编辑器正文就带
    .typography-body 这个类 ⇒ 自动生效，这里只补两处站点没有的。 */
+
+/* 行内公式：编辑器里用「代码片」那样的浅底框圈起来（一眼看出哪段会交给 KaTeX）。
+   ⚠️ 纯装饰（InlineMathMarks 的行内装饰）：文档里仍是一模一样的纯文本，序列化不受影响。
+   折行时用 box-decoration-break: clone 让两截都带圆角。 */
+.editor-prose .md-inline-math {
+	font-family: var(--ed-font-mono);
+	font-size: 0.92em;
+	padding: 0.06em 0.3em;
+	border-radius: 6px;
+	background: var(--color-purple-bg);
+	box-shadow: inset 0 0 0 1px var(--color-purple-border);
+	-webkit-box-decoration-break: clone;
+	box-decoration-break: clone;
+}
+
+/* 字面量美元符号 `\$`：反斜杠藏掉，画面上就是正文样式的 `$`（不套公式框） */
+.editor-prose .md-dollar-escape {
+	display: none;
+}
 
 /* 脚注引用：照抄站点「.typography-body sup a」那套（站点那条要 <a>，我们的节点里没有 <a>，所以补一份） */
 .editor-prose .md-fn-ref {
