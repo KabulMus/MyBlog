@@ -4,8 +4,8 @@ title: '腾讯音乐❌版权流氓✅'
 date: '2026-08-30T14:18'
 image: './images/2026-08-30-CO-troll.webp'
 draft: false
-category: ['studio']
-tags: ['channel']
+category: ['essays']
+tags: ['comment']
 warning: 'opinion'
 ---
 

@@ -6,7 +6,7 @@ image: './images/2026-10-13-beijing-field-trip.webp'
 imageCredit: 'Ethan Shaw · 中国国家博物馆'
 draft: false
 category: ['essays']
-tags: ['note']
+tags: ['chronicle']
 warning: []
 ---
 

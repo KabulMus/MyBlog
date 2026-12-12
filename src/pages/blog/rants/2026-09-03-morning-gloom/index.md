@@ -2,6 +2,7 @@
 layout: '../../../../layouts/Layout.astro'
 date: '2026-09-03T21:26'
 draft: false
+category: ['rants']
 ---
 
 早就想说了，大早上上学本来没啥，学校非放个小调的阴乐，何意味啊阴成啥了？

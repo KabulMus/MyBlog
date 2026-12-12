@@ -3,8 +3,8 @@ layout: '../../../layouts/Layout.astro'
 title: '自习课没事干测了个音'
 date: '2026-09-28T11:09'
 draft: false
-category: ['studio']
-tags: ['video']
+category: ['music']
+tags: ['musictheory']
 warning: []
 ---
 

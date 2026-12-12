@@ -11,7 +11,9 @@ import { tagDefs, tagOrder, RANT_TAG } from '../config/tags';
 
 // 分类 / 标签直接取配置真源（CLI 脚本里那份拷贝以后也可以换成这个）
 const editorConfig = {
-	categories: categories.map((c) => ({ id: c.id, zh: c.zh, en: c.en })),
+	// 隐藏分类（吐槽）不进编辑器的分类 chips：它的入口是「标记」里那枚 rant 开关，
+	// 开关会自己把 category 同步成 rants，两个地方都能设会打架。
+	categories: categories.filter((c) => !c.hidden).map((c) => ({ id: c.id, zh: c.zh, en: c.en })),
 	tags: tagOrder.map((key) => ({ key, zh: tagDefs[key].zh, en: tagDefs[key].en, cats: tagDefs[key].cats ?? [] })),
 	rantTag: RANT_TAG,
 	warnings: [
@@ -974,8 +976,11 @@ const editorConfig = {
 				const on = (v: unknown) => v === true || v === 'true';
 				const isDraft = on(frontmatter.draft);
 				const isAi = on(frontmatter.ai);
-				// 吐槽的体裁由目录说了算（blog/rants/、blog/en-US/rants/）；草稿池里文件不分体裁，看 tags 里的 rant
-				const isRant = !!current?.path.includes('/rants/') || strArray(frontmatter.tags).includes(RANT);
+				// 吐槽的体裁由目录说了算（blog/rants/、blog/en-US/rants/）；草稿池里文件不分体裁，看 tags 里的 rant。
+				// 目录之外，`category: ['rants']` 也认（发布后的吐槽文就是这么标的，方便归档/文章页显示）。
+				const isRant = !!current?.path.includes('/rants/')
+					|| strArray(frontmatter.category).includes('rants')
+					|| strArray(frontmatter.tags).includes(RANT);
 				// 吐槽在的时候，标题 / 题图 / 分类 / 标签 / 内容警告这几组直接收掉（吐槽不写这些）
 				formEl.classList.toggle('is-rant', isRant);
 				// 「草稿 · Draft」中英都写着（跟站点的双语文案一个路子）；AI 那枚跟站点 .ai-badge 一样
@@ -1008,6 +1013,13 @@ const editorConfig = {
 					const group = btn.dataset.group as 'category' | 'tags' | 'warning';
 					const key = String(btn.dataset.key);
 					const list = strArray(frontmatter[group]);
+					// 吐槽的分类由「标记 · 吐槽」那枚开关托管（开关会把文件挪进/挪出 rants/ 并改 category），
+					// 这里再让它被分类 chips 改掉就会出现「文件在 rants/、分类却写着随笔」的错位。
+					// tag 仍然可以随便打（碎念之类打在吐槽上完全没问题）。
+					if (group === 'category' && strArray(frontmatter.category).includes('rants')) {
+						toast('吐槽的分类由「标记 · 吐槽」控制，先取消吐槽再选分类', 'err');
+						return;
+					}
 					// 分类是单选：点已选中的就取消，点别的就只留它
 					const next = group === 'category'
 						? (list.includes(key) ? [] : [key])
@@ -2161,6 +2173,15 @@ const editorConfig = {
 					return;
 				}
 				const newPath = prefix + (next ? 'rants/' : '') + articlePath;
+				// 目录搬家时把分类一起改掉：吐槽是隐藏分类，只在文章页显示，不进首页筛选栏。
+				// 取消吐槽就清掉这个分类，交回作者自己挑（别替他猜成随笔）。
+				if (next) {
+					frontmatter.category = ['rants'];
+					frontmatter.tags = undefined;
+				} else if (strArray(frontmatter.category).includes('rants')) {
+					delete frontmatter.category;
+				}
+				setDirty(true);
 				if (dirty && !(await save())) return;
 				const moved = await fetch(api('/move-post'), {
 					method: 'POST',
@@ -2211,6 +2232,7 @@ const editorConfig = {
 				}
 				// 正式文章：清空后存盘（setRantFlag 里的 save 会落盘）再挪进 rants/
 				frontmatter.tags = undefined;
+				frontmatter.category = ['rants'];
 				setDirty(true);
 				void setRantFlag(true);
 			}

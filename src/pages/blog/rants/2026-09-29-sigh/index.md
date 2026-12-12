@@ -2,6 +2,7 @@
 layout: '../../../../layouts/Layout.astro'
 date: '2026-09-29T15:45'
 draft: false
+category: ['rants']
 ---
 
 （男人叹气声）[^1]

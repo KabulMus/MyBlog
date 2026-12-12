@@ -5,7 +5,7 @@ date: '2026-08-29T20:10'
 draft: false
 ai: true
 category: ['essays']
-tags: ['note']
+tags: ['musing']
 ---
 
 Our class—our whole company, even—was pretty unhappy with the final evaluation results.

@@ -2,6 +2,7 @@
 layout: '../../../../layouts/Layout.astro'
 date: '2026-09-01T11:08'
 draft: false
+category: ['rants']
 ---
 
 记录一下Liu W.J.的迷惑行为——

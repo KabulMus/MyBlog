@@ -2424,6 +2424,8 @@ html[lang='en-US'] .post-title-link {
 .cat-tag.cat-studio { background: var(--color-blue-bg); color: var(--color-blue); }
 .cat-tag.cat-essays { background: var(--color-indigo-bg); color: var(--color-indigo); }
 .cat-tag.cat-achievements { background: var(--color-cyan-bg); color: var(--color-cyan); }
+/* 吐槽：只在文章页/ramblings 里露脸（首页筛选栏里没有这个分类） */
+.cat-tag.cat-rants { background: var(--color-rose-bg); color: var(--color-rose); }
 
 /* English Archives: tune the four category pills to a shared width using Encode Sans SC's wdth axis.
    Tracking compensation removes the extra trailing letter spacing from the pill's layout width. */

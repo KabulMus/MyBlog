@@ -3,8 +3,8 @@ layout: '../../../layouts/Layout.astro'
 title: '广播站终于开窍了？'
 date: '2026-11-24T15:46'
 draft: false
-category: ['essays']
-tags: ['note']
+category: ['music']
+tags: ['insync']
 warning: []
 ---
 

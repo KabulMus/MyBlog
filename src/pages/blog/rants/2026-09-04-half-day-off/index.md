@@ -2,6 +2,7 @@
 layout: '../../../../layouts/Layout.astro'
 date: '2026-09-04T22:48'
 draft: false
+category: ['rants']
 ---
 
 我chovy放假给我放长点啊 这周就给半天假

@@ -5,7 +5,7 @@ date: '2026-09-01T20:38'
 draft: false
 ai: true
 category: ['essays']
-tags: ['article']
+tags: ['comment']
 
 ---
 

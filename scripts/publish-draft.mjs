@@ -78,8 +78,8 @@ for (const d of toPublish) {
   const movedPost = movePost(src, dest);
   let cleaned = readFileSync(dest, 'utf8').replace(/\ndraft:\s*true\s*\n/, '\n');
   if (isRant) {
-    // 吐槽的体裁由 rants/ 目录表达 ⇒ 发布时把草稿池里用来分流的那枚 tag、category/warning，
-    // 以及 title（信息流用日期和正文，不写标题）一并摘掉
+    // 吐槽是「隐藏分类」：文章页显示「吐槽」，但不进首页筛选栏。
+    // 草稿池里用来分流的那枚 tag、warning、title（信息流用日期和正文，不写标题）一并摘掉。
     cleaned = cleaned
       .replace(/\ncategory:\s*\[[^\]]*\]/g, '')
       .replace(/\nwarning:\s*\[[^\]]*\]/g, '')
@@ -90,7 +90,8 @@ for (const d of toPublish) {
           .map((s) => s.trim())
           .filter((s) => s && s !== RANT_TAG && s !== `'${RANT_TAG}'`);
         return left.length ? `\ntags: [${left.join(', ')}]` : '';
-      });
+      })
+      .replace(/^---\n/, "---\ncategory: ['rants']\n");
   }
   cleaned = cleaned.replace(/\n{3,}/g, '\n\n');
   writeFileSync(dest, cleaned);

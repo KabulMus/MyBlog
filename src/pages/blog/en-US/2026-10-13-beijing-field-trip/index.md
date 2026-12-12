@@ -7,7 +7,7 @@ imageCredit: 'Ethan Shaw · National Museum of China'
 draft: false
 ai: true
 category: ['essays']
-tags: ['note']
+tags: ['chronicle']
 warning: []
 ---
 

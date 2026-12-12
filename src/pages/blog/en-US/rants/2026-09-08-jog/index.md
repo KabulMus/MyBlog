@@ -3,6 +3,7 @@ layout: '../../../../../layouts/Layout.astro'
 date: '2026-09-08T10:53'
 draft: false
 ai: true
+category: ['rants']
 ---
 
 So much f\*cking nonsense over a single jog—and on top of that, we all had to line up packed chest-to-back.

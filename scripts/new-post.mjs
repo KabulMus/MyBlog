@@ -1,4 +1,4 @@
-// 交互式生成一篇新文章（中文 + en-US 英文版两套模板）
+﻿// 交互式生成一篇新文章（中文 + en-US 英文版两套模板）
 // 用法：npm run new
 import { createInterface } from 'node:readline/promises';
 import { emitKeypressEvents } from 'node:readline';
@@ -25,22 +25,22 @@ const CATS = [
 // ⚠️ 吐槽不在这张表里：它不再是 tag，体裁由 rants/ 目录表达（编辑器「标记」里那枚 chip 管）
 const CAT_TAGS = {
   music: ['insync', 'review', 'musictheory'],
-  studio: ['channel', 'tutorial', 'resource', 'video', 'code'],
-  essays: ['article', 'note', 'quote', 'literature'],
+  studio: ['channel', 'code', 'design', 'tutorial', 'resource'],
+  essays: ['comment', 'chronicle', 'musing', 'literature', 'quote'],
   achievements: ['recap', 'academic', 'skill', 'award', 'habit'],
 };
 
 // tag 中文名 / 英文名（与 src/config/tags.ts 保持一致，仅用于提示显示）
 const TAG_ZH = {
   insync: '同频', review: '乐评', musictheory: '乐理',
-  channel: '频道', tutorial: '教程', resource: '资源', video: '视频', code: '代码',
-  article: '长文', note: '短记', quote: '摘抄', literature: '文学',
+  channel: '频道', tutorial: '教程', resource: '资源', code: '代码', design: '设计',
+  comment: '议论', chronicle: '纪事', musing: '碎念', literature: '文学', quote: '摘抄',
   recap: '回顾', academic: '学业', skill: '技能', award: '获奖', habit: '习惯',
 };
 const TAG_EN = {
   insync: 'In-sync', review: 'Review', musictheory: 'Music Theory',
-  channel: 'Channel', tutorial: 'Tutorial', resource: 'Resource', video: 'Video', code: 'Code',
-  article: 'Article', note: 'Note', quote: 'Quote', literature: 'Literature',
+  channel: 'Channel', tutorial: 'Tutorial', resource: 'Resource', code: 'Code', design: 'Design',
+  comment: 'Commentary', chronicle: 'Journal', musing: 'Musings', literature: 'Literature', quote: 'Quote',
   recap: 'Recap', academic: 'Academic', skill: 'Skill', award: 'Award', habit: 'Habit',
 };
 // tag 双语显示名（与分类的「中文 / English」格式一致）
@@ -279,3 +279,5 @@ console.log(
 //  stdin 句柄始终活跃 → 事件循环不空 → 进程不退出，结束后还得 Ctrl+C 才能继续敲命令）
 try { stdin.setRawMode(false); } catch {}
 stdin.pause();
+
+

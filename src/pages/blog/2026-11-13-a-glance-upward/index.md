@@ -4,7 +4,7 @@ title: '抬头一瞥'
 date: '2026-11-13T17:11'
 draft: false
 category: ['essays']
-tags: ['note']
+tags: ['musing']
 warning: []
 ---
 

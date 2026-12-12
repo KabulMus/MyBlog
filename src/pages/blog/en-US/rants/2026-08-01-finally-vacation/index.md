@@ -3,6 +3,7 @@ layout: '../../../../../layouts/Layout.astro'
 date: '2026-08-01T01:30'
 draft: false
 ai: true
+category: ['rants']
 ---
 
 D\*mn, finally on vacation. This freaking class has worn me out.

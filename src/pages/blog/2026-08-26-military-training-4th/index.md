@@ -4,7 +4,7 @@ title: '这是…军训第四天'
 date: '2026-08-26T22:56'
 draft: false
 category: ['essays']
-tags: ['note']
+tags: ['chronicle']
 ---
 
 这几天和*大部分*同学们、老师们以及教官都相处得不错诶

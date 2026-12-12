@@ -5,7 +5,7 @@ date: '2026-08-28T00:48'
 draft: false
 ai: true
 category: ['essays']
-tags: ['note']
+tags: ['musing']
 warning: 'opinion'
 ---
 

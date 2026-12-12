@@ -4,9 +4,9 @@ title: 'Tencent Music ❌ Copyright Troll ✅'
 date: '2026-08-30T14:18'
 draft: false
 ai: true
-category: ['studio']
+category: ['essays']
 warning: opinion
-tags: ['channel']
+tags: ['comment']
 image: '../../2026-08-30-CO-troll/images/2026-08-30-CO-troll.webp'
 ---
 

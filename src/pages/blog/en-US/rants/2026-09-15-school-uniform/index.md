@@ -3,6 +3,7 @@ layout: '../../../../../layouts/Layout.astro'
 date: '2026-09-15T10:49'
 draft: false
 ai: true
+category: ['rants']
 ---
 
 The aesthetic at No.1 High School really is something else.  

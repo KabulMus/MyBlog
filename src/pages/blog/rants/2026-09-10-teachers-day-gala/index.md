@@ -2,6 +2,7 @@
 layout: '../../../../layouts/Layout.astro'
 date: '2026-09-10T20:12'
 draft: false
+category: ['rants']
 ---
 
 教师节有晚会。

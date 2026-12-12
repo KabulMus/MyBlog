@@ -4,7 +4,7 @@ title: 'In Memoriam'
 date: '2026-09-09T12:00'
 draft: false
 category: ['essays']
-tags: ['note']
+tags: ['musing']
 warning: ['politics']
 ---
 

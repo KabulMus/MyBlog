@@ -2,6 +2,7 @@
 layout: '../../../../layouts/Layout.astro'
 date: '2026-09-15T10:49'
 draft: false
+category: ['rants']
 ---
 
 一中审美确实没得说。  

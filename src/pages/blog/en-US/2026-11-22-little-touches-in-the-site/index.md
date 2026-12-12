@@ -5,7 +5,7 @@ date: '2026-11-22T12:13'
 draft: false
 ai: true
 category: ['studio']
-tags: ['code']
+tags: ['design']
 warning: []
 ---
 

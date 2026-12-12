@@ -2,6 +2,7 @@
 layout: '../../../../layouts/Layout.astro'
 date: '2026-08-22T22:43'
 draft: false
+category: ['rants']
 ---
 
 晚自习放电影，老师捣鼓半天没弄好，因为用的IE，版本太老了，一上B站就提示版本过低，让下载Chrome、Edge或者Firefox。

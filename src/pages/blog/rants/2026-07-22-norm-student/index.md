@@ -2,6 +2,7 @@
 layout: '../../../../layouts/Layout.astro'
 date: '2026-07-22T23:03'
 draft: false
+category: ['rants']
 ---
 
 我们一中真是太棒啦！！！

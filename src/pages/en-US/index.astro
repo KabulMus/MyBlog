@@ -68,7 +68,11 @@ homePosts.forEach((post: any) => {
 // 按 tagOrder 显式排序（分类分组，组内按配置顺序；未收录的排末尾）
 const orderIndex: Record<string, number> = {};
 tagOrder.forEach((t: string, i: number) => { orderIndex[t] = i; });
-const allTags: string[] = Object.keys(tagToCats).sort((a: string, b: string) => {
+// 隐藏分类（吐槽）的 tag 不进首页筛选栏：那条线走 /ramblings
+const hiddenCats = new Set(categories.filter((c: any) => c.hidden).map((c: any) => c.id));
+const allTags: string[] = Object.keys(tagToCats)
+    .filter((t: string) => !(tagToCats[t] || []).length || (tagToCats[t] || []).some((c: string) => !hiddenCats.has(c)))
+    .sort((a: string, b: string) => {
     const ia = orderIndex[a] ?? 9999;
     const ib = orderIndex[b] ?? 9999;
     if (ia !== ib) return ia - ib;
@@ -90,7 +94,7 @@ const nextPage = Math.min(totalPages, currentPage + 1);
 >
     <div class="blog-list-wrapper" data-pagefind-ignore>
         <div class="cat-filter-bar" data-pagefind-ignore>
-            {categories.map((cat: any) => (
+            {categories.filter((cat: any) => !cat.hidden).map((cat: any) => (
                 <button class={`cat-filter-btn cat-filter-btn--${cat.id}`} data-cat={cat.id}>{cat.en}</button>
             ))}
         </div>

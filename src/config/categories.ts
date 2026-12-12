@@ -1,10 +1,12 @@
 // 分类定义（一级分类，中英文统一在一处维护）
 // 新增分类时：在 categories 数组里加一项即可（id 用全小写无连字符）
-export const categories: { id: string; zh: string; en: string }[] = [
+// hidden: true ⇒ 只在文章页显示「这是哪个分类」，不进首页的分类筛选栏（吐槽专走 /ramblings 那条线）
+export const categories: { id: string; zh: string; en: string; hidden?: boolean }[] = [
     { id: 'music', zh: '音乐', en: 'Music' },
     { id: 'studio', zh: '创作', en: 'Studio' },
     { id: 'essays', zh: '随笔', en: 'Essays' },
     { id: 'achievements', zh: '成就', en: 'Achievements' },
+    { id: 'rants', zh: '吐槽', en: 'Rants', hidden: true },
 ];
 
 // 按 id 取分类显示名（用于文章页 ro、卡片）

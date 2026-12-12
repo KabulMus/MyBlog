@@ -3,6 +3,7 @@ layout: '../../../../layouts/Layout.astro'
 title: '空悲切'
 date: '2026-11-26T10:44'
 draft: false
+category: ['rants']
 ---
 
 周二放了个《有我》以为广播室审美提高了...  

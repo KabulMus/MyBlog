@@ -4,8 +4,8 @@ title: 'Analyzed some pitch during study hall out of boredom'
 date: '2026-09-28T11:09'
 draft: false
 ai: true
-category: ['studio']
-tags: ['video']
+category: ['music']
+tags: ['musictheory']
 warning: []
 ---
 

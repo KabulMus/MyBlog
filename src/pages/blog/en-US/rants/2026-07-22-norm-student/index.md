@@ -3,6 +3,7 @@ layout: '../../../../../layouts/Layout.astro'
 date: '2026-07-22T23:03'
 draft: false
 ai: true
+category: ['rants']
 ---
 
 our No.1 High School is SOOOO amazing!!!

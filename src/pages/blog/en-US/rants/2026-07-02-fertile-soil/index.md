@@ -3,6 +3,7 @@ layout: '../../../../../layouts/Layout.astro'
 date: '2026-07-02T11:21'
 draft: false
 ai: true
+category: ['rants']
 ---
 
 Hmm... interesting.

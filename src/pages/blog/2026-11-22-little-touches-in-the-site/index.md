@@ -4,7 +4,7 @@ title: '网站里那些排印学小巧思'
 date: '2026-11-22T12:13'
 draft: false
 category: ['studio']
-tags: ['code']
+tags: ['design']
 warning: []
 ---
 

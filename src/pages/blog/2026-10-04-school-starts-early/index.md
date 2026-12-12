@@ -4,7 +4,7 @@ title: '开学好早啊…'
 date: '2026-10-04T23:14'
 draft: false
 category: ['essays']
-tags: ['article']
+tags: ['musing']
 warning: []
 ---
 

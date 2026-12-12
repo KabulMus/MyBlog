@@ -4,7 +4,7 @@ title: '高一和高一不是一个年级？'
 date: '2026-09-01T20:38'
 draft: false
 category: ['essays']
-tags: ['article']
+tags: ['comment']
 ---
 
 突然想请问学校亲爱的领导班子们，把我们高一培优部和普通班以如此鲜明的界限划分开来，真的有什么好处吗？

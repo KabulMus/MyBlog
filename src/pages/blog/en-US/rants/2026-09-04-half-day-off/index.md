@@ -3,6 +3,7 @@ layout: '../../../../../layouts/Layout.astro'
 date: '2026-09-04T22:48'
 draft: false
 ai: true
+category: ['rants']
 ---
 
 Geez, make the break longer for us—this week you only gave us half a day off

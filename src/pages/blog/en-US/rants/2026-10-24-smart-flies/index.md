@@ -3,6 +3,7 @@ layout: '../../../../../layouts/Layout.astro'
 date: '2026-10-24T15:25'
 draft: false
 ai: true
+category: ['rants']
 ---
 
 A fly turned into a demon.

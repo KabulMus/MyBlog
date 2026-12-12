@@ -4,6 +4,7 @@ title: 'Vain Sorrow'
 date: '2026-11-26T10:44'
 draft: false
 ai: true
+category: ['rants']
 ---
 
 I thought the radio station's taste had improved when they played "With Me" on Tuesday...  

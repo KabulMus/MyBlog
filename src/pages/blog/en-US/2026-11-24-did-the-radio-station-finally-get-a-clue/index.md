@@ -4,8 +4,8 @@ title: 'Did the radio station finally get a clue?'
 date: '2026-11-24T15:46'
 draft: false
 ai: true
-category: ['essays']
-tags: ['note']
+category: ['music']
+tags: ['insync']
 warning: []
 ---
 

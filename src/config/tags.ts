@@ -9,12 +9,14 @@ export const tagDefs: Record<string, { zh: string; en: string; cats?: string[] }
     channel: { zh: '频道', en: 'Channel', cats: ['studio'] },
     tutorial: { zh: '教程', en: 'Tutorial', cats: ['studio'] },
     resource: { zh: '资源', en: 'Resource', cats: ['studio'] },
-    video: { zh: '视频', en: 'Video', cats: ['studio'] },
     code: { zh: '代码', en: 'Code', cats: ['studio'] },
-    article: { zh: '长文', en: 'Article', cats: ['essays'] },
-    note: { zh: '短记', en: 'Note', cats: ['essays'] },
-    quote: { zh: '摘抄', en: 'Quote', cats: ['essays'] },
+    design: { zh: '设计', en: 'Design', cats: ['studio'] },
+    // 议论：随笔里的说理/评论（对行业、政策、现象都算）
+    comment: { zh: '议论', en: 'Commentary', cats: ['essays'] },
+    chronicle: { zh: '纪事', en: 'Journal', cats: ['essays'] },
+    musing: { zh: '碎念', en: 'Musings', cats: ['essays'] },
     literature: { zh: '文学', en: 'Literature', cats: ['essays'] },
+    quote: { zh: '摘抄', en: 'Quote', cats: ['essays'] },
     recap: { zh: '回顾', en: 'Recap', cats: ['achievements'] },
     academic: { zh: '学业', en: 'Academic', cats: ['achievements'] },
     skill: { zh: '技能', en: 'Skill', cats: ['achievements'] },
@@ -27,10 +29,10 @@ export const tagDefs: Record<string, { zh: string; en: string; cats?: string[] }
 export const tagOrder: string[] = [
     // music
     'insync', 'review', 'musictheory',
-    // studio
-    'channel', 'tutorial', 'resource', 'video', 'code',
-    // essays
-    'article', 'note', 'quote', 'literature',
+    // studio：自己做的作品（频道 / 网站 / 视觉 / 分享）
+    'channel', 'code', 'design', 'tutorial', 'resource',
+    // essays：按「写什么」分，不看长短
+    'comment', 'chronicle', 'musing', 'literature', 'quote',
     // achievements
     'recap', 'academic', 'skill', 'award', 'habit',
 ];

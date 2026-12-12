@@ -4,7 +4,7 @@ title: '军训结束了。'
 date: '2026-08-29T20:10'
 draft: false
 category: ['essays']
-tags: ['note']
+tags: ['musing']
 ---
 
 我们班——甚至我们整个连，都对最后的评比结果非常不满。

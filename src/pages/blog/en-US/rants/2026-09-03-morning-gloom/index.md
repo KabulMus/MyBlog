@@ -3,6 +3,7 @@ layout: '../../../../../layouts/Layout.astro'
 date: '2026-09-03T21:26'
 draft: false
 ai: true
+category: ['rants']
 ---
 
 I've wanted to say this for a while now: heading to school early in the morning is fine on its own, but the school just has to play some gloomy minor-key tune—what's the deal, why does it have to be this depressing?

@@ -5,7 +5,7 @@ date: '2026-08-26T22:56'
 draft: false
 ai: true
 category: ['essays']
-tags: ['note']
+tags: ['chronicle']
 ---
 
 These past few days I've been getting along pretty well with *most* of my classmates, the teachers, and the instructor.

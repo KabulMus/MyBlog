@@ -2,6 +2,7 @@
 layout: '../../../../layouts/Layout.astro'
 date: '2026-09-08T10:53'
 draft: false
+category: ['rants']
 ---
 
 跑个操这么多\*事，还什么前胸贴后背。

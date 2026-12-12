@@ -3,6 +3,7 @@ layout: '../../../../../layouts/Layout.astro'
 date: '2026-09-01T11:08'
 draft: false
 ai: true
+category: ['rants']
 ---
 
 Let me record Liu W.J.'s baffling behavior—

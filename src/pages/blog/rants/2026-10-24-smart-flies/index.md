@@ -2,6 +2,7 @@
 layout: '../../../../layouts/Layout.astro'
 date: '2026-10-24T15:25'
 draft: false
+category: ['rants']
 ---
 
 苍蝇成精了
