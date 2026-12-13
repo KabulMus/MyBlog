@@ -1271,6 +1271,53 @@ html[lang='zh-CN'] .typography-body i {
 .typography-body img.img-sm { width: 40%; }
 .typography-body img.img-md { width: 65%; }
 
+/* 5. 📎 出处行：整段以 `——` 开头的段落（引用出处 / 图注来源）。
+   由 astro.config.mjs 的 remarkAttribution 打类，只在两种上下文生效：
+   引用块末段（<footer class="attribution">，右对齐）、紧跟图片/图注的段落（居中）。
+   ⚠️ 别改成全局 `p 以 —— 开头`：正文里本来就有以 —— 开头的续写。
+   ⚠️ 布局属性必须在此整组重置：站点有一条全局 `footer { width:90%; padding:60px 0 90px; border-top }`
+      （页面页脚），会命中引用块里的 <footer>，不重置就会出现一条分割线 + 一百多像素空白。
+   ⚠️ 吐槽卡片（/ramblings）的正文容器不是 .typography-body，所以这里两处都写上。 */
+.typography-body .attribution,
+.rant-card-body .attribution {
+    width: auto;
+    max-width: none;
+    margin: 0.5rem 0 0;
+    padding: 0;
+    border: 0;
+    font-size: 0.8rem;
+    line-height: 1.45;
+    color: var(--text-sub);
+    font-style: normal;
+    font-family: inherit;   /* 别被「中文斜体 = 宋体」那条规则套上 */
+    user-select: auto;
+}
+
+.typography-body blockquote .attribution,
+.rant-card-body blockquote .attribution {
+    text-align: right;
+}
+
+.typography-body p.attribution--fig,
+.rant-card-body p.attribution--fig {
+    text-align: center;
+    margin: 0 0 0.75rem;
+}
+
+/* 图注与出处之间只留一点点缝：图注本身就是副文本，出处是它的延伸，别隔成两段。
+   （图注的 margin 来自 `p:has(img) em:last-child`，图片段自身的下外边距来自正文 `p`；
+     这两处都归零，剩下的间距只是两个行盒自身的行高留白。） */
+.typography-body p:has(img):has(+ p.attribution--fig),
+.rant-card-body p:has(img):has(+ p.attribution--fig) {
+    margin-bottom: 0;
+}
+
+.typography-body p:has(img):has(+ p.attribution--fig) em:last-child,
+.typography-body p:has(img):has(+ p.attribution--fig) small,
+.rant-card-body p:has(img):has(+ p.attribution--fig) em:last-child {
+    margin-bottom: 0;
+}
+
 /* 文章内嵌视频播放器（如 B 站 iframe）：保持原始 16:9 比例、撑满正文宽，
    圆角/边框/阴影与正文图片同款（复用全站视觉变量）
    ⚠️ 若 iframe 内联带了 height:100% 会覆盖这里（内联优先级更高），需去掉 */

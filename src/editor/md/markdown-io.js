@@ -183,6 +183,14 @@ export function splitBody(body) {
 				for (let k = 1; k <= gap; k++) block.push(lines[i + k]);
 				i += gap;
 			}
+			// 来源行（图注/图片之后的「来源：…」/「Source: …」）也吃进这一块：卡片里才有「来源」栏可改。
+			// 判定跟 remarkAttribution / block-views 的 ATTRIBUTION_LINE_RE 一致（老的破折号写法也认）。
+			let srcGap = 1;
+			while (lines[i + srcGap] != null && lines[i + srcGap].trim() === '') srcGap++;
+			if (lines[i + srcGap] != null && /^\s*(?:来源[:：]|source\s*:|—{1,2})/i.test(lines[i + srcGap])) {
+				for (let k = 1; k <= srcGap; k++) block.push(lines[i + k]);
+				i += srcGap;
+			}
 			parts.push({ type: 'raw', kind: 'image', text: block.join('\n') });
 			continue;
 		}

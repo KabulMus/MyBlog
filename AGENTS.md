@@ -26,6 +26,24 @@ Manage the background server with `astro dev stop`, `astro dev status`, and `ast
 - 站点差异（`.navbar`、`.nav-container`、`footer` 容器、`.toast-notice svg` 等）仍留在
   `src/styles/main.css`，共享层只收两站逐字相同的规则。
 
+## 正文约定（写作语法）
+
+以下几条是站点渲染层（`astro.config.mjs` 的 remark 插件）与编辑器（`src/editor/md/`）
+**共用同一个判定**的写法，写文章时按这个来：
+
+- **图注**：图片独占一段，紧跟的下一段是「单独一句斜体」即视为图注
+  （`![](./x.webp){.img-md}` + `*图注*`），见 `remarkFigure`。
+- **出处行**：见 `remarkAttribution`。两种上下文，写法不同：
+  - **引用块的最后一段**（可先空一行 `>` 再写）：以破折号开头 —— 中文 `——`、英文 `—`（一个 em dash）；
+    渲染成 `<footer class="attribution">`，右对齐
+  - **紧跟图片/图注之后的一段**：写 `来源：…` / `Source: …`，**不**加破折号；
+    渲染成 `<p class="attribution attribution--fig">`，居中
+  - 别处（正文里以破折号开头的续写）**不**受影响；出处里可以正常写链接、书名、`<ruby>`。
+    编辑器里它仍是可编辑文本，只是被 `AttributionMarks`（纯装饰，不进文档）按上下文染成副文本色。
+    图片卡片的「来源」栏就是图注来源那段：只填冒号后面的文字，`来源：` / `Source: ` 按文章语言自动补。
+- 图标 / 标签 / 分类的真源分别是 `src/vendor/site-icons.json`、`src/config/tags.ts`、
+  `src/config/categories.ts`；`scripts/new-post.mjs` 里有一份需要手工同步的镜像表。
+
 ## Documentation
 
 Full documentation: https://docs.astro.build

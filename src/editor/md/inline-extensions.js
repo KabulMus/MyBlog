@@ -219,6 +219,68 @@ export const FootnoteDefGuard = Extension.create({
  */
 const punctKey = new PluginKey('punctFullWidth');
 
+/* ── 出处行（引用出处 / 图注来源）────────────────────────────
+   整段以 `——` 开头的段落，按位置区分两种：
+     · 引用块的最后一段          → .is-attribution--quote（右对齐）
+     · 紧跟图片卡片（rawBlock kind=image）的段落 → .is-attribution--fig（居中）
+   规则与 astro.config.mjs 的 remarkAttribution 逐字对齐：那边认「blockquote 末段 / 图注段之后」，
+   这里认「blockquote 末段 / rawBlock(image) 之后」——图片在编辑器里是原子卡片，不是段落。
+
+   ⚠️ 纯装饰（不进文档、不参与序列化）⇒ 存回去还是原文，往返自检不受影响。
+   ⚠️ 正文里以破折号开头的续写（如「——建议腾讯音乐…坐一桌。」）**不**在两种上下文里，不会被套上。 */
+/** 出处行的识别：
+ *  · 引用出处：以破折号开头（中文 ——、英文 —）
+ *  · 图注来源：以「来源：」/「Source:」开头（也兼容老写法的破折号）
+ *  ⚠️ 三种写法都认，但作用范围不同（见 AttributionMarks 里的上下文判定）。 */
+const DASH_PREFIX = /^\s*—{1,2}/;
+const FIGURE_SOURCE_PREFIX = /^\s*(?:来源[:：]|source\s*:)/i;
+const attributionKey = new PluginKey('attributionMarks');
+const isEmptyParagraph = (node) => !!node && node.type.name === 'paragraph' && node.content.size === 0;
+
+export const AttributionMarks = Extension.create({
+	name: 'attributionMarks',
+	addProseMirrorPlugins() {
+		return [
+			new Plugin({
+				key: attributionKey,
+				props: {
+					decorations(state) {
+						const decos = [];
+						state.doc.descendants((node, pos) => {
+							if (node.type.name !== 'paragraph') return true;
+							const text = node.textContent || '';
+							if (!DASH_PREFIX.test(text) && !FIGURE_SOURCE_PREFIX.test(text)) return true;
+							const $pos = state.doc.resolve(pos);
+							const parent = $pos.parent;
+							const index = $pos.index();
+							// 引用块：只看「最后一个**非空**段落」（末尾留空段落时也算，序列化后本来就等价）
+							let isQuoteEnd = false;
+							if (DASH_PREFIX.test(text) && parent.type.name === 'blockquote') {
+								let last = parent.childCount - 1;
+								while (last > 0 && isEmptyParagraph(parent.child(last))) last--;
+								isQuoteEnd = last > 0 && last === index;
+							}
+							// 图注之后：往前跳过空段落，看最近的非空块是不是图片卡片
+							let afterImage = false;
+							if (!isQuoteEnd) {
+								let i = index - 1;
+								while (i >= 0 && isEmptyParagraph(parent.child(i))) i--;
+								const prev = i >= 0 ? parent.child(i) : null;
+								afterImage = !!prev && prev.type.name === 'rawBlock' && prev.attrs?.kind === 'image';
+							}
+							if (!isQuoteEnd && !afterImage) return true;
+							const cls = isQuoteEnd ? 'is-attribution is-attribution--quote' : 'is-attribution is-attribution--fig';
+							decos.push(Decoration.node(pos, pos + node.nodeSize, { class: cls }));
+							return true;
+						});
+						return DecorationSet.create(state.doc, decos);
+					},
+				},
+			}),
+		];
+	},
+});
+
 export const PunctFullWidth = Extension.create({
 	name: 'punctFullWidth',
 	addProseMirrorPlugins() {

@@ -1088,6 +1088,21 @@ html.is-card-dragging { user-select: none; }
 	display: none;
 }
 
+/* 出处行（引用出处 / 图注来源）：跟站点 .attribution 一个观感 —— 副文本色、小一号、不倾斜。
+   ⚠️ 用类名区分两种上下文，选择器跟 inline-extensions.js 的 AttributionMarks 一一对应。 */
+.editor-prose .is-attribution {
+	font-size: 0.85em;
+	color: var(--text-sub);
+}
+
+.editor-prose .is-attribution--quote {
+	text-align: right;
+}
+
+.editor-prose .is-attribution--fig {
+	text-align: center;
+}
+
 /* 脚注引用：照抄站点「.typography-body sup a」那套（站点那条要 <a>，我们的节点里没有 <a>，所以补一份） */
 .editor-prose .md-fn-ref {
 	font-size: 0.75rem;

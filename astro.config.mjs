@@ -302,6 +302,73 @@ function remarkFigure() {
   };
 }
 
+// 📎 出处行（引用出处 / 图注来源），两处写法不同：
+//   · 引用出处：以破折号开头 —— 中文「——」，英文「—」（西文排版本来就一个 em dash）
+//   · 图注来源：直接写「来源：…」/「Source: …」，**不**加破折号
+//
+// 只在两个上下文里生效（刻意不做成全局规则）：
+//   ① 引用块的最后一段 → <blockquote><footer class="attribution">
+//   ② 紧跟「独占一段的图片（含图注）」之后的一段 → <p class="attribution attribution--fig">
+//
+// 为什么不能全局：正文里本来就有以破折号开头的续写（「——建议腾讯音乐和视觉中国…坐一桌。」），
+// 全局生效会把它变成灰色小字。
+//
+// ⚠️ 必须排在 remarkFigure **之后**：图注是在那一步并进图片段落的，这里要认「带图注的图」。
+// ⚠️ 出处行里的内容一律当普通行内 markdown（可写链接、书名、ruby），只加语义和类名。
+function remarkAttribution() {
+  return (tree, file) => {
+    const isEn = String(file?.path || '').includes('en-US');
+    // 英文认单个 em dash（也兼容误写成两个）；中文只认破折号 ——，免得把正文里单个 — 的续写算进去
+    const quoteDashRe = isEn ? /^—{1,2}/ : /^——/;
+    // 图注来源：来源：… / Source: …（老写法以破折号起头，仍然认）
+    const figureSourceRe = /^(?:来源[:：]|source\s*:)/i;
+    const textOf = (node) => {
+      if (!node) return '';
+      if (typeof node.value === 'string') return node.value;
+      return (node.children || []).map(textOf).join('');
+    };
+    const isQuoteAttribution = (node) =>
+      node && node.type === 'paragraph' && quoteDashRe.test(textOf(node).trimStart());
+    const isFigureSource = (node) => {
+      if (!node || node.type !== 'paragraph') return false;
+      const text = textOf(node).trimStart();
+      return figureSourceRe.test(text) || quoteDashRe.test(text);
+    };
+    // 图注段落（remarkFigure 跑完后）：除了图片、图注（emphasis）和空白，段里没别的东西
+    const isFigure = (node) => {
+      if (!node || node.type !== 'paragraph') return false;
+      const kids = node.children || [];
+      if (!kids.some((c) => c.type === 'image')) return false;
+      return kids.every((c) => c.type === 'image' || c.type === 'emphasis' || (c.type === 'text' && !c.value.trim()));
+    };
+    const setClass = (node, className) => {
+      node.data = node.data || {};
+      node.data.hProperties = node.data.hProperties || {};
+      node.data.hProperties.className = className;
+    };
+
+    const visit = (node) => {
+      const kids = node.children;
+      if (!Array.isArray(kids)) return;
+      for (let i = 0; i < kids.length; i++) {
+        const cur = kids[i];
+        const next = kids[i + 1];
+        // ② 图注/图片段之后的来源行（「来源：…」/「Source: …」，老写法破折号也认）
+        if (isFigure(cur) && isFigureSource(next)) setClass(next, 'attribution attribution--fig');
+        visit(cur);
+      }
+      // ① 引用块末段的出处行（破折号；优先于 ②：同一个段落要按引用来渲染）
+      if (node.type === 'blockquote' && node.children.length > 1 && isQuoteAttribution(node.children[node.children.length - 1])) {
+        const last = node.children[node.children.length - 1];
+        last.data = last.data || {};
+        last.data.hName = 'footer'; // 出处用 <footer>：HTML 规范里就是干这个的
+        setClass(last, 'attribution');
+      }
+    };
+    visit(tree);
+  };
+}
+
 // ⚡️ 视频嵌入短代码（避免每次复制整段 iframe）：
 //   {{youtube VIDEO_ID}}           → YouTube 播放器（点击加载）
 //   {{bilibili AID BVID CID}}      → B 站播放器（点击加载）
@@ -1112,7 +1179,7 @@ export default defineConfig({
     // 中文两族通过 FontFaces 中的 Google Fonts CSS API <link> 加载，以避免将大量 unicode-range 规则内联进页面。
   ],
   markdown: {
-    remarkPlugins: [remarkFigure, remarkEmbed, remarkAbc, remarkJianpu, remarkScoreSwitch, remarkMusic, remarkMath], // ⚡️ 图片尺寸/图注 + 视频短代码 + ABC 五线谱 + 简谱 + 「紧贴的两种记谱法合成切换器」+ 音乐卡片 + 识别 $ $$ 语法
+    remarkPlugins: [remarkFigure, remarkAttribution, remarkEmbed, remarkAbc, remarkJianpu, remarkScoreSwitch, remarkMusic, remarkMath], // ⚡️ 图片尺寸/图注 + 出处行 + 视频短代码 + ABC 五线谱 + 简谱 + 「紧贴的两种记谱法合成切换器」+ 音乐卡片 + 识别 $ $$ 语法
     rehypePlugins: [rehypeKatex, rehypeSmartQuotesBody, rehypePunctFullWidth, rehypeLazyImages, rehypeWrapTables], // 正文图片默认懒加载；宽表格套横向滚动容器；独立题图由 Layout 提高优先级
     // ⚡️ 关闭内置 smartypants 的引号转换，改由 rehypeSmartQuotesBody 统一接管；
     //    保留破折号/省略号；backticks 也关闭（否则正文两个单引号 '' 会被合并成右双引号 ”）

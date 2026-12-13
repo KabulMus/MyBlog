@@ -305,6 +305,18 @@ const IMAGE_LINE_RE = /^(\s*)!\[([^\]]*)\]\(\s*([^)\s]+)(?:\s+"([^"]*)")?\s*\)(\
  * 就得多一套转义判断，而全站图注都写的星号。
  */
 export const CAPTION_LINE_RE = /^\s*\*([^*]+)\*\s*$/;
+/** 图注来源行 = 图片/图注之后单独成段的「来源：…」/「Source: …」，老的破折号写法也认
+ *  （跟 remarkAttribution 的 figureSourceRe 一致）。 */
+export const ATTRIBUTION_LINE_RE = /^\s*(?:来源[:：]|source\s*:|—{1,2})/i;
+/** 拆出「来源：…」/「Source: …」/「——…」的前缀，剩下的才是要填进卡片的内容 */
+const splitSourcePrefix = (line) => {
+	const m = /^\s*(来源[:：]|source\s*:|—{1,2})\s*/i.exec(line);
+	if (!m) return { prefix: '', text: line.trim() };
+	// 规范成卡片写回时用的样子：中文「来源：」，英文「Source: 」；破折号写法归到「按语言取默认」
+	const raw = m[1];
+	const prefix = /^—/.test(raw) ? '' : /^来源/.test(raw) ? '来源：' : 'Source: ';
+	return { prefix, text: line.slice(m[0].length).trim() };
+};
 
 /** 围栏源码 → { open, lang, body, close }（open/close 是原始行文本，body 是原始行数组） */
 export function splitFence(source) {
@@ -376,8 +388,8 @@ function buildHeader(rows, spec) {
 }
 
 /**
- * 图片块 → { indent, alt, src, title, cls, cap, gap, tail, rest }
- * （认不出图片行就返回 null，退回纯文本框）。块可能带图注，见 splitBody。
+ * 图片块 → { indent, alt, src, title, cls, cap, gap, source, srcGap, tail, rest }
+ * （认不出图片行就返回 null，退回纯文本框）。块可能带图注和出处，见 splitBody。
  */
 export function parseImageLine(source) {
 	const lines = String(source).split('\n');
@@ -388,6 +400,18 @@ export function parseImageLine(source) {
 	while (lines[1 + gap] != null && lines[1 + gap].trim() === '') gap++;
 	const capLine = lines[1 + gap];
 	const capM = capLine != null ? CAPTION_LINE_RE.exec(capLine) : null;
+	let consumed = capM ? 2 + gap : 1;
+	// 来源 = 图注（或图片）之后、跳过空行后的第一行「来源：…」/「Source: …」（老的破折号写法也认）
+	let srcGap = 0;
+	let srcLine = null;
+	let j = consumed;
+	while (lines[j] != null && lines[j].trim() === '') j++;
+	if (lines[j] != null && ATTRIBUTION_LINE_RE.test(lines[j])) {
+		srcGap = j - consumed;
+		srcLine = lines[j].trim();
+		consumed = j + 1;
+	}
+	const parsed = srcLine ? splitSourcePrefix(srcLine) : null;
 	return {
 		indent: m[1],
 		alt: m[2],
@@ -399,10 +423,20 @@ export function parseImageLine(source) {
 		cap: capM ? capM[1] : '',
 		// 图注跟图片之间隔了几个空行：原样保留（用户没碰过的行不改一个字）
 		gap: capM ? gap : 0,
-		// 除图注之外多出来的行：原样留着
-		rest: lines.slice(capM ? 2 + gap : 1),
+		// 来源只存「来源：」/「Source: 」后面的文字（前缀由 buildImageLine 按文章语言补）
+		source: parsed ? parsed.text : '',
+		// 作者原先用的是哪种前缀（空的 = 没写过 / 老破折号写法 ⇒ 写回时按语言取默认）
+		srcPrefix: parsed ? parsed.prefix : '',
+		// 来源跟图注之间隔了几个空行
+		srcGap: srcLine ? srcGap : 0,
+		// 除图注/来源之外多出来的行：原样留着
+		rest: lines.slice(consumed),
 	};
 }
+
+/** 文章是英文 ⇒「Source: 」，中文 ⇒「来源：」 */
+const figureSourcePrefix = () =>
+	String(document.documentElement.lang || '').toLowerCase().startsWith('en') ? 'Source: ' : '来源：';
 
 const buildImageLine = (o) => {
 	// ⚠️ title 得带上：以前这里只拼 src，`![a](x "标题")` 里那个标题一改别的字段就没了
@@ -410,6 +444,13 @@ const buildImageLine = (o) => {
 	if (o.cap) {
 		out.push(...Array(o.gap ?? 0).fill(''));
 		out.push(`${o.indent}*${o.cap}*`);
+	}
+	if (o.source) {
+		// ⚠️ 来源前面**至少空一行**：不空行的话 markdown 会把这一行接到图注/图片那一段里，
+		//    站点那边就不再是「独立一段」，remarkAttribution 也就认不出它是来源了。
+		const gap = Math.max(o.cap ? (o.srcGap ?? 1) : 1, 1);
+		out.push(...Array(gap).fill(''));
+		out.push(`${o.indent}${o.srcPrefix || figureSourcePrefix()}${o.source}`);
 	}
 	out.push(...o.rest);
 	return out.join('\n');
@@ -769,7 +810,7 @@ export function createBlockNodeView({ node: initialNode, getPos, editor }) {
 			line.append(input);
 			fields.append(line);
 		};
-		// ⚠️ 只有「路径 / 尺寸 / 图注」三栏：「说明」（alt）那栏删了 —— 插入时默认就是 Placeholder
+		// ⚠️ 「路径 / 图注 / 出处 / 尺寸」四栏：「说明」（alt）那栏删了 —— 插入时默认就是 Placeholder
 		// 那种，留着也没人填（alt 依旧原样保留在源里，改别的字段不会弄丢它）。
 		// 路径那行右侧挂个上传按钮：选图 → 转 webp 存进文章 images/ → 路径自动填好。
 		const srcLine = h('div', 'md-field');
@@ -811,7 +852,9 @@ export function createBlockNodeView({ node: initialNode, getPos, editor }) {
 		srcLine.append(srcInput, uploadBtn, uploadFile);
 		fields.append(srcLine);
 		// 图注写的是**纯文字**，两侧的星号由 buildImageLine 自己套（空着就不写这一行）
-		put('cap', '图注', '配图说明，留空就不写');
+		put('cap', '图注', '配图说明');
+		// 来源同理：卡片里只写冒号后面的文字，`来源：`/`Source: ` 由 buildImageLine 按语言补
+		put('source', '来源', '出处或作者');
 
 		// 尺寸做成下拉：站点只有 .img-sm（40%）/ .img-md（65%）两个类，不写类就是满宽（大）
 		const sizeLine = h('div', 'md-field');
