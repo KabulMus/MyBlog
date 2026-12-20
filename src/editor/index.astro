@@ -8,6 +8,8 @@ import themeInitScript from '../vendor/theme-init.js?raw';
 import FontFaces from '../components/FontFaces.astro';
 import { categories } from '../config/categories';
 import { tagDefs, tagOrder, RANT_TAG } from '../config/tags';
+import { textStyles } from '../config/text-styles';
+import { licenses, DEFAULT_LICENSE } from '../config/licenses';
 
 // 分类 / 标签直接取配置真源（CLI 脚本里那份拷贝以后也可以换成这个）
 const editorConfig = {
@@ -16,6 +18,11 @@ const editorConfig = {
 	categories: categories.filter((c) => !c.hidden).map((c) => ({ id: c.id, zh: c.zh, en: c.en })),
 	tags: tagOrder.map((key) => ({ key, zh: tagDefs[key].zh, en: tagDefs[key].en, cats: tagDefs[key].cats ?? [] })),
 	rantTag: RANT_TAG,
+	// 文字样式预设（粗宋 / 粗黑）：真源在 src/config/text-styles.ts（含菜单图标），并进「正文 / 标题」下拉
+	textStyles: textStyles.map(({ key, zh, en, icon }) => ({ key, zh, en, icon })),
+	// 许可协议预设：真源在 src/config/licenses.ts，「更多 → 许可协议」下拉按这份清单生成
+	licenses: licenses.map(({ key, name }) => ({ key, name })),
+	defaultLicense: DEFAULT_LICENSE,
 	warnings: [
 		{ key: 'opinion', zh: '主观', en: 'Opinion' },
 		{ key: 'spoilers', zh: '剧透', en: 'Spoilers' },
@@ -141,14 +148,13 @@ const editorConfig = {
 						<label for="fm-slug">URL后缀</label>
 						<input id="fm-slug" type="text" autocomplete="off" spellcheck="false" />
 					</div>
-					<!-- 「题图 / 标记 / 分类 / 标签 / 内容警告」：宽屏照旧一点没变——那盒 .fm-meta 在宽屏是
-					     display: contents，五组直接当这一行的子项排成五行（顺序也还是原来那个）；
-					     手机上并成**一个**下拉（触发器上写「更多」）—— 五行 ~160px 太占地方（用户要求）。
+					<!-- 「题图 / 标记 / 分类 / 标签 / 内容警告」：所有宽度下都收进**一个**下拉
+					     （触发器上写「更多」，展开是 popover 面板）—— 五行 ~160px 太占地方。
 					     popover + popovertarget 是 HTML 自带的开关（零 JS）。
 					     题图那组带 .fm-row：它本来就是一行表单（label + 输入框 + 上传按钮），
 					     套上这个类就白拿 `.fm-row input` / `.fm-row > label` / `.fm-row .editor-btn--icon` 那几套样式。 -->
 					<div class="fm-row fm-row--meta">
-						<button type="button" class="fm-dd" id="fm-meta-dd" popovertarget="fm-meta" aria-label="题图 / 标记 / 分类 / 标签 / 内容警告" aria-expanded="false">
+						<button type="button" class="fm-dd" id="fm-meta-dd" popovertarget="fm-meta" aria-label="题图 / 作者 / 译者 / 出版日期 / 来源 / 许可协议 / 标记 / 分类 / 标签 / 内容警告" aria-expanded="false">
 							<span class="fm-dd-text">更多</span>
 							<svg class="fm-dd-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 9.75L12 15.25L17.5 9.75" /></svg>
 						</button>
@@ -169,9 +175,31 @@ const editorConfig = {
 								<label for="fm-author">作者</label>
 								<input id="fm-author" type="text" placeholder="Ethan Shaw" />
 							</div>
+							<div class="fm-meta-group fm-row is-post-meta">
+								<label for="fm-translator">译者</label>
+								<input id="fm-translator" type="text" placeholder="选填" />
+							</div>
+							<!-- 出版日期：只给摘抄（tags 含 quote）的文章显示，填所摘抄原文的发表日期
+							     （版权卡片「日期」一栏显示的就是它）；可以只写到年 / 年-月 / 年-月-日（没有时间点）。 -->
+							<div class="fm-meta-group fm-row is-post-meta fm-pubdate-row" id="fm-pubdate-row" hidden>
+								<label for="fm-pubdate">出版日期</label>
+								<input id="fm-pubdate" type="text" placeholder="1918 / 1918-05 / 1918-05-15" autocomplete="off" spellcheck="false" />
+							</div>
 							<div class="fm-meta-group fm-row is-post-meta fm-score-row" id="fm-score-row" hidden>
 								<label for="fm-score">分数</label>
 								<input id="fm-score" type="text" placeholder="作文得分" />
+							</div>
+							<div class="fm-meta-group fm-row is-post-meta">
+								<label for="fm-source">来源</label>
+								<input id="fm-source" type="text" placeholder="维基文库（选填，也可直接写网址）" autocomplete="off" />
+							</div>
+							<div class="fm-meta-group fm-row is-post-meta">
+								<label for="fm-source-url">来源链接</label>
+								<input id="fm-source-url" type="text" placeholder="https://…（选填，留给「来源」点击跳转）" autocomplete="off" spellcheck="false" />
+							</div>
+							<div class="fm-meta-group fm-row is-post-meta">
+								<label for="fm-license">许可协议</label>
+								<select id="fm-license" class="editor-select fm-license"></select>
 							</div>
 							<div class="fm-meta-group"><span class="fm-meta-label">标记</span><div class="fm-chips fm-chips--flags" id="fm-flags"></div></div>
 							<div class="fm-meta-group is-post-meta"><span class="fm-meta-label">分类</span><div class="fm-chips" id="fm-category"></div></div>
@@ -182,9 +210,9 @@ const editorConfig = {
 				</form>
 
 				<div class="editor-toolbar" id="toolbar">
-					<!-- 段落/标题：一个下拉管 H1–H6（文章里最常用的是 H2/H3，但级别不能缺）。
+					<!-- 段落/标题：一个下拉管正文 + H2–H6（文章里最常用的是 H2/H3）。
 					     图标是站内那套描边图标（viewBox 48 / stroke 4），stroke 用 currentColor ⇒ 跟着主题/选中态变。
-					     H1 置灰：站点里文章标题本身就是 H1，正文再写 H1 属于「能写但不推荐」—— 只是提示，仍然可点。 -->
+					     不提供 H1：站点里文章标题本身就是 H1，正文里不出现 H1（敲 `# ` 也会建成二级标题，见 md/body-heading.js）。 -->
 					<span class="hd-wrap">
 						<!-- 段落/标题：自绘下拉。原生 <select> 的**弹层**是 Chromium 自己画的（系统字体、灰色高亮、方角），
 						     跟编辑器不是一个长相 ⇒ 按钮 + 自绘菜单。收起态 = 图标 + 级别名 + 箭头，
@@ -203,7 +231,6 @@ const editorConfig = {
 						<button type="button" class="editor-menu-item" role="option" data-value="h4" aria-selected="false"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8V40" /><path d="M24 8V40" /><path d="M7 24H23" /><path d="M39.9767 40V20L31 32.9967V35.0199H43" /></svg><span class="editor-menu-text">标题 4</span></button>
 						<button type="button" class="editor-menu-item" role="option" data-value="h5" aria-selected="false"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8V40" /><path d="M24 8V40" /><path d="M7 24H23" /><path d="M40 21.0093H32V28.0341C32 28 34 27 37 27C40 27 41 29.5339 41 33.5C41 37.4661 40 40 36 40C33 40 32 38 32 36.0078" /></svg><span class="editor-menu-text">标题 5</span></button>
 						<button type="button" class="editor-menu-item" role="option" data-value="h6" aria-selected="false"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8V40" /><path d="M24 8V40" /><path d="M7 24H23" /><path d="M36.5 40C39.5376 40 42 37.5376 42 34.5C42 31.4624 39.5376 29 36.5 29C33.4624 29 31 31.4624 31 34.5C31 37.5376 33.4624 40 36.5 40Z" /><path d="M41.5962 24.7392C40.7778 22.5461 38.8044 21 36.5 21C33.4624 21 31 23.6863 31 27V34" /></svg><span class="editor-menu-text">标题 6</span></button>
-						<button type="button" class="editor-menu-item is-dim" role="option" data-value="h1" aria-selected="false"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8V40" /><path d="M25 8V40" /><path d="M6 24H25" /><path d="M34.2261 24L39.0001 19.0166V40" /></svg><span class="editor-menu-text">标题 1</span></button>
 					</div>
 					<!-- 行内（图标按钮：stroke/fill 一律吃 currentColor ⇒ hover、按下态自动跟着变色。
 					     粗体那枚线加粗一档（4 → 5.5）拉开主次；没有可见文字的都补 aria-label。
@@ -232,6 +259,8 @@ const editorConfig = {
 					     图标换成 Illustrator 那版（viewBox 48 / 描边 4，跟其它 48 格图标同一档线宽）。 -->
 					<button type="button" data-cmd="mathinline" aria-label="行内公式"><svg width="15" height="15" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M37 9L34 6H8L25 24L8 42H34L37 39" /><path d="M5 24H15" /><path d="M33 24H43" /></svg></button>
 					<button type="button" data-cmd="link" aria-label="链接"><svg width="15" height="15" viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M30 19H20C15.5817 19 12 22.5817 12 27C12 31.4183 15.5817 35 20 35H36C40.4183 35 44 31.4183 44 27C44 24.9711 43.2447 23.1186 42 21.7084" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" /><path d="M6 24.2916C4.75527 22.8814 4 21.0289 4 19C4 14.5817 7.58172 11 12 11H28C32.4183 11 36 14.5817 36 19C36 23.4183 32.4183 27 28 27H18" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" /></svg></button>
+					<!-- 站内文章链接（{{post slug}}）：图标跟站点文章链接前那枚一致（文档 + 书签，viewBox 48 / 描边 4 跟工具条其它图标对齐） -->
+					<button type="button" data-cmd="postlink" aria-label="文章链接"><svg width="15" height="15" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="4" width="32" height="40" rx="2" /><path d="M16 4H25V20L20.5 16L16 20V4Z" /><path d="M16 28H26" /><path d="M16 34H32" /></svg></button>
 					<button type="button" data-cmd="footnote" aria-label="脚注"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><line x1="4" y1="20" x2="20" y2="4.66" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /><line x1="20" y1="20" x2="4" y2="4.66" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /><!-- 下面四条是零长度 line + round linecap = 四个「点」。线宽单独调粗（2 → 4.5）：
 						     零长度的点在 15px 下按 2 画出来只有 1.25px，几乎看不见。别删、也别跟上面两条斜线用同一个线宽。 --><line x1="12" y1="4" x2="12" y2="4" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" /><line x1="12" y1="20" x2="12" y2="20" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" /><line x1="4" y1="12.33" x2="4" y2="12.33" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" /><line x1="20" y1="12" x2="20" y2="12" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" /></svg></button>
 					<span class="editor-toolbar-sep"></span>
@@ -359,6 +388,20 @@ const editorConfig = {
 			</div>
 		</div>
 
+		<!-- 站内文章链接弹层：工具条「文章链接」按钮插入新链接，或点正文里已有的文章链接改目标 / 移除。
+		     外形/动效沿用 .editor-linkpop（跟链接弹层同一套），中间多一个可搜索的文章列表。 -->
+		<div class="editor-linkpop editor-postlink-pop" id="postlink-pop" hidden>
+			<div class="editor-linkpop-row">
+				<label for="postlink-filter">站内文章</label>
+				<input id="postlink-filter" type="text" spellcheck="false" autocomplete="off" placeholder="搜索标题 / #序号 / 目录名" />
+			</div>
+			<div class="pl-list" id="postlink-list" role="listbox" aria-label="选择要链接的文章"></div>
+			<div class="editor-linkpop-btns">
+				<button type="button" id="postlink-remove" hidden>移除链接</button>
+				<button type="button" id="postlink-cancel">取消</button>
+			</div>
+		</div>
+
 		<!-- 自绘确认弹窗（取代 window.confirm）。Chromium 自带的那些弹窗改不了字体/圆角/配色，
 		     跟编辑器放一起一眼就看出不是一套；而且自动化标签页里还可能被拦。 -->
 		<div class="editor-modal" id="modal" hidden>
@@ -384,14 +427,21 @@ const editorConfig = {
 			import { requestImageName, uploadImage, setUploadPostPath } from './md/upload-image.js';
 			// 音乐卡片的平台链接补全要跟着文章语言走（Apple Music 的 /cn/ 和 /us/）
 			import { setMusicLang } from './md/block-views.js';
+			// 站内文章链接 {{post slug}}：编辑器里的节点渲染读这里灌的文章列表 / 语言，点击时回调下面的弹层
+			import { setPostLinkContext, setPostLinkEditHandler } from './md/inline-extensions.js';
+			import { postSlugOf, postLinkParts } from '../lib/post-link.mjs';
+			import { smartQuotes } from '../lib/smart-quotes.mjs';
 
-			type Post = { path: string; url: string; lang: 'zh' | 'en'; draft: boolean; rant: boolean; ai: boolean; date: string; title: string; bytes: number; index?: number };
+			type Post = { path: string; url: string; lang: 'zh' | 'en'; draft: boolean; isDraft?: boolean; rant: boolean; ai: boolean; date: string; title: string; bytes: number; index?: number };
 			type PostDetail = { path: string; url: string; raw: string; body: string; frontmatter: Record<string, unknown> };
 			type Config = {
 				categories: Array<{ id: string; zh: string; en: string }>;
 				tags: Array<{ key: string; zh: string; en: string; cats: string[] }>;
 				warnings: Array<{ key: string; zh: string; en: string }>;
 				rantTag: string;
+				textStyles?: Array<{ key: string; zh: string; en: string; icon?: string }>;
+				licenses?: Array<{ key: string; name: string }>;
+				defaultLicense?: string;
 			};
 
 			const api = (p: string) => `/__editor/api${p}`;
@@ -512,12 +562,22 @@ const editorConfig = {
 					if (!spec) continue;
 					btn.classList.toggle('is-on', spec[1] ? editor.isActive(spec[0], spec[1]) : editor.isActive(spec[0]));
 				}
+				// 选中文章链接原子节点（例如方向键选中）时工具条按钮也亮
+				const plBtn = document.querySelector<HTMLButtonElement>('#toolbar button[data-cmd="postlink"]');
+				if (plBtn) plBtn.classList.toggle('is-on', editor.isActive('postLink'));
+			}
+
+			/** 当前选区命中的文字样式 key（没有就是空串）。函数声明：构造期的 syncToolbar 也会调到，别写成 const */
+			function activeStyleKey(): string {
+				return editor.isActive('textStyle') ? String(editor.getAttributes('textStyle').key ?? '') : '';
 			}
 
 			/**
-			 * 段落/标题下拉：收起态 + 菜单选中态。
-			 * 图标直接从菜单里对应那一项的 svg 里搬 ⇒ 七枚图标只维护一份 path（跟以前偷 option 一个思路，
+			 * 段落/标题/样式下拉：收起态 + 菜单选中态。
+			 * 图标直接从菜单里对应那一项的 svg 里搬 ⇒ 图标只维护一份 path（跟以前偷 option 一个思路，
 			 * 现在偷的是自绘菜单项，不用再管 Chrome 那个「按钮内容不带元素尺寸」的坑）。
+			 * 文字样式预设（粗宋 / 粗黑…，data-style 项）跟 正文/标题 同在一个单选菜单里：
+			 * 光标在套了样式的文字里 ⇒ 高亮并显示那一项，否则按所在块类型（正文 / 标题 N）高亮。
 			 */
 			function syncHeading(): string {
 				const { $from } = editor.state.selection;
@@ -529,13 +589,14 @@ const editorConfig = {
 						break;
 					}
 				}
+				const styleKey = activeStyleKey();
 				for (const item of hdMenu.querySelectorAll<HTMLButtonElement>('.editor-menu-item')) {
-					const on = item.dataset.value === value;
+					const isStyle = item.dataset.style !== undefined;
+					const on = isStyle ? styleKey === item.dataset.style : !styleKey && item.dataset.value === value;
 					if (on) {
 						const icon = item.querySelector('svg');
 						hdIcon.innerHTML = icon ? icon.innerHTML : '';
 						hdLabel.textContent = (item.textContent ?? '').trim();
-						// H1 置灰：站点里文章标题本就是 H1，正文再写属于「能写但不推荐」—— 只是提示，照样能点
 						hdBtn.classList.toggle('is-dim', item.classList.contains('is-dim'));
 					}
 					item.classList.toggle('is-on', on);
@@ -565,6 +626,37 @@ const editorConfig = {
 			function applyHeading(value: string) {
 				if (value === 'p') editor.chain().focus().setParagraph().run();
 				else editor.chain().focus().setHeading({ level: Number(value.slice(1)) as 1 | 2 | 3 | 4 | 5 | 6 }).run();
+				// 菜单是单选：切回正文 / 标题时，把整块的文字样式（粗宋 / 粗黑）一起摘掉
+				const { $from } = editor.state.selection;
+				let hasStyle = false;
+				$from.parent.descendants((n) => {
+					if (n.marks && n.marks.some((m) => m.type.name === 'textStyle')) hasStyle = true;
+				});
+				if (hasStyle) {
+					editor.chain().focus().setTextSelection({ from: $from.start(), to: $from.end() }).unsetMark('textStyle').run();
+				}
+				syncHeading();
+				setDirty(true);
+			}
+
+			/**
+			 * 文字样式预设（粗宋 / 粗黑）：跟 正文/标题 同在一个下拉里，整块语义 ——
+			 *   · 选一项 = 把当前块设为正文 + 整块文字套上 textStyle mark（序列化回 <span class="text-style-KEY">…</span>）；
+			 *   · 再点当前已套用的那一项 = 取消样式（块仍是正文）；
+			 *   · 选 正文 / 标题 N 走 applyHeading，会顺手摘掉样式（一个块只留一种块级样式）。
+			 */
+			function applyTextStyle(key: string) {
+				const { $from } = editor.state.selection;
+				const block = $from.parent;
+				if (block.type.name !== 'paragraph' && block.type.name !== 'heading') { closeHeadingMenu(true); return; }
+				const from = $from.start();
+				const to = $from.end();
+				if (to <= from) { closeHeadingMenu(true); return; }
+				if (activeStyleKey() === key) {
+					editor.chain().focus().setTextSelection({ from, to }).unsetMark('textStyle').run();
+				} else {
+					editor.chain().focus().setParagraph().setTextSelection({ from, to }).setMark('textStyle', { key }).run();
+				}
 				syncHeading();
 				setDirty(true);
 			}
@@ -577,7 +669,8 @@ const editorConfig = {
 			hdMenu.addEventListener('click', (e) => {
 				const item = (e.target as HTMLElement).closest<HTMLButtonElement>('.editor-menu-item');
 				if (!item) return;
-				applyHeading(String(item.dataset.value));
+				if (item.dataset.style !== undefined) applyTextStyle(String(item.dataset.style));
+				else applyHeading(String(item.dataset.value));
 				closeHeadingMenu();
 			});
 
@@ -597,7 +690,11 @@ const editorConfig = {
 					items[e.key === 'Home' ? 0 : items.length - 1]?.focus();
 				} else if (e.key === 'Enter' || e.key === ' ') {
 					e.preventDefault();
-					if (index >= 0) applyHeading(String(items[index].dataset.value));
+					if (index >= 0) {
+						const it = items[index];
+						if (it.dataset.style !== undefined) applyTextStyle(String(it.dataset.style));
+						else applyHeading(String(it.dataset.value));
+					}
 					closeHeadingMenu(true);
 				}
 			});
@@ -610,6 +707,28 @@ const editorConfig = {
 				closeHeadingMenu();
 			});
 			window.addEventListener('resize', () => { if (!hdMenu.hidden) closeHeadingMenu(); });
+
+			// 文字样式预设（粗宋 / 粗黑）直接并进上面这个「正文 / 标题」下拉：清单来自 src/config/text-styles.ts
+			// （editorConfig.textStyles），菜单项按清单生成（data-style = 预设 key）；套用 / 取消见 applyTextStyle。
+			// 图标也来自清单：粗宋 = 900 字重的「宋」、粗黑 = 900 字重的「黑」，字形已转成轮廓 path
+			// （fill="currentColor" ⇒ 跟随菜单文字颜色；收起态由 syncHeading 把同一段 innerHTML 搬进 #hd-cur）。
+			(function appendHeadingStyleItems() {
+				const FALLBACK_ICON = '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="16" fill="currentColor" /></svg>';
+				for (const s of config.textStyles ?? []) {
+					const btn = document.createElement('button');
+					btn.type = 'button';
+					btn.className = 'editor-menu-item';
+					btn.setAttribute('role', 'option');
+					btn.setAttribute('aria-selected', 'false');
+					btn.dataset.style = s.key;
+					btn.innerHTML = s.icon || FALLBACK_ICON;
+					const text = document.createElement('span');
+					text.className = 'editor-menu-text';
+					text.textContent = s.zh;
+					btn.appendChild(text);
+					hdMenu.appendChild(btn);
+				}
+			})();
 
 			// ── 主题按钮摆在哪 ──────────────────────────────────
 			/* 「博客编辑器」那行字在 ≤560 被收起来（CSS），顶栏左上就空了 ⇒ 主题按钮跟着搬到右下角，
@@ -663,7 +782,8 @@ const editorConfig = {
 			/** 记下当前文章，并同步触发器上那行字和菜单里的选中态 */
 			function setPostPath(path: string) {
 				postPath = path;
-				postLabel.textContent = posts.find((p) => p.path === path)?.title ?? '选择文章…';
+				// 标题显示统一过智能引号（跟站点 h1 / 版权卡片 / RSS 一致；frontmatter 里存的仍是原文直引号）
+				postLabel.textContent = smartQuotes(posts.find((p) => p.path === path)?.title ?? '选择文章…');
 				for (const item of postMenu.querySelectorAll<HTMLButtonElement>('.pm-item[data-path]')) {
 					item.setAttribute('aria-selected', String(item.dataset.path === path));
 				}
@@ -847,8 +967,8 @@ const editorConfig = {
 			   它照样把 110px 高的菜单翻到控件上方（实测）。
 			   做法：打开前按窗口量一次 ⇒ 够就钉死往下、不够就钉死往上，CSS 那边已掐掉回退链，
 			   给什么方向就照做。 */
-			// 只剩表格里那个「列对齐」还是原生 select（文章下拉已经自绘了）
-			const PICKER_SELECTOR = '.md-table-align select';
+			// 还是原生 select 的：表格里的「列对齐」、表单里的「许可协议」（文章下拉已经自绘了）
+			const PICKER_SELECTOR = '.md-table-align select, .fm-license';
 
 			function aimPicker(el: HTMLSelectElement) {
 				const r = el.getBoundingClientRect();
@@ -1041,7 +1161,10 @@ const editorConfig = {
 					} else {
 						toggleChip(btn, next.includes(key));
 					}
-					if (group === 'tags') syncScoreRow(); // 文学 tag 开关牵动「分数」栏
+					if (group === 'tags') {
+						syncScoreRow(); // 文学 tag 开关牵动「分数」栏
+						syncPubdateRow(); // 摘抄（quote）tag 开关牵动「出版日期」栏
+					}
 					setDirty(true);
 				});
 			}
@@ -1162,6 +1285,56 @@ const editorConfig = {
 			const authorInput = el<HTMLInputElement>('fm-author');
 			authorInput.addEventListener('input', () => {
 				frontmatter.author = authorInput.value.trim();
+				setDirty(true);
+			});
+
+			// 译者（frontmatter 的 `translator`，选填）：版权卡片里「作者」后面那一栏；清空 = 去掉字段。
+			const translatorInput = el<HTMLInputElement>('fm-translator');
+			translatorInput.addEventListener('input', () => {
+				frontmatter.translator = translatorInput.value.trim();
+				setDirty(true);
+			});
+
+			// 出版日期（frontmatter 的 `publishDate`）：只给摘抄（tags 含 quote）的文章显示。
+			// 这类文章版权卡片的「日期」一栏取这里填的原文发表日期，不取文章 date；
+			// 可以只写到年 / 年-月 / 年-月-日（没有时间点）。
+			const pubdateInput = el<HTMLInputElement>('fm-pubdate');
+			const pubdateRow = el<HTMLDivElement>('fm-pubdate-row');
+			function syncPubdateRow() { pubdateRow.hidden = !strArray(frontmatter.tags).includes('quote'); }
+			pubdateInput.addEventListener('input', () => {
+				frontmatter.publishDate = pubdateInput.value.trim();
+				setDirty(true);
+			});
+
+			// 来源（frontmatter 的 `source` + `sourceUrl`，都是选填）：版权卡片「许可协议」前那一栏。
+			// source 是显示文字（如「维基文库」，直接写网址也行），sourceUrl 是点击跳转的链接地址；
+			// 两个都清空 = 去掉字段。
+			const sourceInput = el<HTMLInputElement>('fm-source');
+			sourceInput.addEventListener('input', () => {
+				frontmatter.source = sourceInput.value.trim();
+				setDirty(true);
+			});
+			const sourceUrlInput = el<HTMLInputElement>('fm-source-url');
+			sourceUrlInput.addEventListener('input', () => {
+				frontmatter.sourceUrl = sourceUrlInput.value.trim();
+				setDirty(true);
+			});
+
+			// 许可协议（frontmatter 的 `license`）：下拉选项来自 src/config/licenses.ts（editorConfig.licenses）。
+			// 默认 CC BY-NC-SA 4.0 不写进 frontmatter（没有 `license` 字段 = 默认）；选别的才写 key，选回默认就删掉。
+			const licenseSelect = el<HTMLSelectElement>('fm-license');
+			const LICENSES = config.licenses ?? [];
+			const DEFAULT_LICENSE_KEY = config.defaultLicense ?? 'cc-by-nc-sa-4.0';
+			for (const l of LICENSES) {
+				const opt = document.createElement('option');
+				opt.value = l.key;
+				opt.textContent = l.name;
+				licenseSelect.appendChild(opt);
+			}
+			licenseSelect.addEventListener('change', () => {
+				const key = licenseSelect.value;
+				if (!key || key === DEFAULT_LICENSE_KEY) delete frontmatter.license;
+				else frontmatter.license = key;
 				setDirty(true);
 			});
 
@@ -1418,6 +1591,177 @@ const editorConfig = {
 				e.preventDefault();
 				window.open(a.getAttribute('href') ?? '', '_blank', 'noopener');
 			});
+
+			/**
+			 * 站内文章链接 {{post slug}} 的选择弹层（工具条「文章链接」/ 点正文里已有的文章链接都开这个）。
+			 * 候选 = 已加载的 posts（loadList）：排除草稿与当前文章自己；同一篇优先当前语言版本
+			 * （没有就退回另一语言 —— 跟渲染层 resolvePostLink 一致）。
+			 * 画面上的「#序号 · 标题」/ 目标链接都由 posts 实时解析，跟站点渲染出来的保持一致。
+			 */
+			const plPop = el<HTMLDivElement>('postlink-pop');
+			const plFilter = el<HTMLInputElement>('postlink-filter');
+			const plList = el<HTMLDivElement>('postlink-list');
+			const plRemoveBtn = el<HTMLButtonElement>('postlink-remove');
+			type PostLinkTarget = { mode: 'insert'; from: number; to: number } | { mode: 'edit'; pos: number; slug: string };
+			let postLinkTarget: PostLinkTarget | null = null;
+
+			/** 弹层候选：按筛选词过滤（标题 / 目录名 / #序号） */
+			function postLinkCandidates(query: string): Post[] {
+				const selfKey = current ? postPairKey(current.path) : '';
+				const byKey = new Map<string, Post>();
+				for (const p of posts) {
+					if (p.draft || p.isDraft) continue;
+					const key = postPairKey(p.path);
+					if (key === selfKey) continue;
+					const prev = byKey.get(key);
+					if (!prev || (p.lang === lang && prev.lang !== lang)) byKey.set(key, p);
+				}
+				const q = query.trim().toLowerCase();
+				return [...byKey.values()].filter((p) => {
+					if (!q) return true;
+					if (q.startsWith('#') && typeof p.index === 'number' && '#' + p.index === q) return true;
+					return p.title.toLowerCase().includes(q) || smartQuotes(p.title).toLowerCase().includes(q) || postSlugOf(p).toLowerCase().includes(q);
+				});
+			}
+
+			function renderPostLinkList() {
+				const items = postLinkCandidates(plFilter.value);
+				plList.innerHTML = '';
+				if (!items.length) {
+					const empty = document.createElement('div');
+					empty.className = 'pl-empty';
+					empty.textContent = '没有匹配的文章';
+					plList.appendChild(empty);
+					return;
+				}
+				const activeSlug = postLinkTarget?.mode === 'edit' ? postLinkTarget.slug : '';
+				for (const p of items) {
+					const slug = postSlugOf(p);
+					const btn = document.createElement('button');
+					btn.type = 'button';
+					btn.className = 'pl-item';
+					btn.setAttribute('role', 'option');
+					btn.dataset.slug = slug;
+					const active = slug === activeSlug;
+					btn.setAttribute('aria-selected', active ? 'true' : 'false');
+					if (active) btn.classList.add('is-active');
+					const num = document.createElement('span');
+					num.className = 'pl-num';
+					const { index, title } = postLinkParts(p); // title 已套智能引号
+					num.textContent = index != null ? '#' + index : '吐槽';
+					const text = document.createElement('span');
+					text.className = 'pl-title';
+					text.textContent = title;
+					btn.append(num, text);
+					plList.appendChild(btn);
+				}
+			}
+
+			function placePostLinkPop(anchor: HTMLElement | null) {
+				const r = anchor?.getBoundingClientRect();
+				if (!r) {
+					plPop.style.left = Math.max(8, (window.innerWidth - plPop.offsetWidth) / 2) + 'px';
+					plPop.style.top = '24px';
+					plPop.style.setProperty('--linkpop-origin', '50% 0');
+					return;
+				}
+				const left = Math.max(8, Math.min(r.left, window.innerWidth - plPop.offsetWidth - 8));
+				plPop.style.left = left + 'px';
+				plPop.style.top = Math.min(r.bottom + 6, window.innerHeight - plPop.offsetHeight - 8) + 'px';
+				plPop.style.setProperty('--linkpop-origin', r.left + r.width / 2 - left + 'px 0');
+			}
+
+			function openPostLinkPop(edit?: { slug: string; pos: number; el?: HTMLElement }) {
+				if (edit) {
+					postLinkTarget = { mode: 'edit', pos: edit.pos, slug: edit.slug };
+				} else {
+					const s = editor.state.selection;
+					postLinkTarget = s.empty
+						? { mode: 'insert', from: s.from, to: s.from }
+						: { mode: 'insert', from: s.from, to: s.to };
+				}
+				const anchor = edit?.el ?? (document.querySelector('#toolbar button[data-cmd="postlink"]') as HTMLElement | null);
+				plFilter.value = '';
+				plRemoveBtn.hidden = !edit;
+				renderPostLinkList();
+				plPop.hidden = false;
+				placePostLinkPop(anchor);
+				plList.querySelector<HTMLButtonElement>('.pl-item.is-active')?.scrollIntoView({ block: 'nearest' });
+				// ⚠️ 弹层刚取消 hidden 的同一帧里元素还不可聚焦（display 过渡 + @starting-style）⇒ 等下一帧再 focus，
+				//    否则焦点留在编辑器里，用户直接打字全进了正文（踩过）
+				requestAnimationFrame(() => { if (!plPop.hidden) plFilter.focus(); });
+			}
+
+			function closePostLinkPop(focusEditor = true) {
+				plPop.hidden = true;
+				postLinkTarget = null;
+				if (focusEditor) editor.chain().focus().run();
+			}
+
+			function choosePostLink(slug: string) {
+				const target = postLinkTarget;
+				if (!target || !slug) return;
+				if (target.mode === 'edit') {
+					// ⚠️ TipTap 的 chain 里没有 setNodeMarkup 命令（只有底层 ProseMirror 事务有）⇒ 直接派事务
+					const node = editor.state.doc.nodeAt(target.pos);
+					if (!node || node.type.name !== 'postLink') { closePostLinkPop(); return; }
+					editor.view.dispatch(editor.state.tr.setNodeMarkup(target.pos, undefined, { ...node.attrs, slug }));
+					closePostLinkPop();
+					toast('文章链接已更新');
+					return;
+				}
+				const { from, to } = target;
+				editor.chain().focus().insertContentAt({ from, to }, { type: 'postLink', attrs: { slug } }).run();
+				editor.chain().focus().setTextSelection(from + 1).run(); // 原子节点 nodeSize = 1 ⇒ 光标落在链接后面
+				closePostLinkPop(false);
+				toast('已插入文章链接');
+			}
+
+			function removePostLink() {
+				const target = postLinkTarget;
+				if (!target || target.mode !== 'edit') return;
+				editor.chain().focus().deleteRange({ from: target.pos, to: target.pos + 1 }).run();
+				closePostLinkPop();
+				toast('已移除文章链接');
+			}
+
+			plFilter.addEventListener('input', renderPostLinkList);
+			plFilter.addEventListener('keydown', (e) => {
+				if (e.key === 'Escape') { e.preventDefault(); closePostLinkPop(); }
+				else if (e.key === 'Enter') {
+					e.preventDefault();
+					const first = plList.querySelector<HTMLButtonElement>('.pl-item');
+					if (first?.dataset.slug) choosePostLink(first.dataset.slug);
+				} else if (e.key === 'ArrowDown') {
+					e.preventDefault();
+					plList.querySelector<HTMLButtonElement>('.pl-item')?.focus();
+				}
+			});
+			plList.addEventListener('keydown', (e) => {
+				const cur = (e.target as HTMLElement).closest<HTMLButtonElement>('.pl-item');
+				if (!cur) return;
+				if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+					e.preventDefault();
+					const next = (e.key === 'ArrowDown' ? cur.nextElementSibling : cur.previousElementSibling) as HTMLElement | null;
+					(next ?? (e.key === 'ArrowDown' ? plList.querySelector<HTMLElement>('.pl-item') : null))?.focus();
+				} else if (e.key === 'Escape') { e.preventDefault(); closePostLinkPop(); }
+			});
+			plList.addEventListener('click', (e) => {
+				const item = (e.target as HTMLElement).closest<HTMLButtonElement>('.pl-item');
+				if (item?.dataset.slug) choosePostLink(item.dataset.slug);
+			});
+			el<HTMLButtonElement>('postlink-cancel').addEventListener('click', () => closePostLinkPop());
+			plRemoveBtn.addEventListener('click', removePostLink);
+			// 点弹层外面收起来（点工具条按钮 / 正文里的文章链接除外：那两处会自己打开或切换弹层）
+			document.addEventListener('pointerdown', (e) => {
+				if (plPop.hidden) return;
+				const t = e.target as HTMLElement;
+				if (plPop.contains(t) || t.closest('#toolbar button[data-cmd="postlink"]') || t.closest('.md-post-link')) return;
+				closePostLinkPop(false);
+			});
+			window.addEventListener('resize', () => { if (!plPop.hidden) closePostLinkPop(false); });
+			// 点正文里的文章链接 ⇒ 打开弹层改目标 / 移除
+			setPostLinkEditHandler(({ slug, pos, el: chip }) => openPostLinkPop({ slug, pos, el: chip }));
 
 			/**
 			 * 图片粘贴 / 拖入上传。
@@ -1800,6 +2144,7 @@ const editorConfig = {
 					case 'ol': chain.toggleOrderedList().run(); break;
 					case 'hr': chain.setHorizontalRule().run(); break;
 					case 'link': openLinkPop(); break;
+					case 'postlink': openPostLinkPop(); break;
 				}
 				syncToolbar(); // 命令跑完立刻回显状态（标题/列表/粗体…）
 			});
@@ -1815,6 +2160,7 @@ const editorConfig = {
 				const res = await fetch(api('/posts'));
 				if (!res.ok) throw new Error('读取文章列表失败（HTTP ' + res.status + '）');
 				posts = (await res.json()) as Post[];
+				setPostLinkContext(posts, lang); // 文章链接节点的「#序号 · 标题」/ 目标从这份列表里解析
 				const groups: Array<{ draft: boolean }> = [{ draft: false }, { draft: true }];
 				postList.innerHTML = '';
 				let firstGroup = true;
@@ -1868,9 +2214,10 @@ const editorConfig = {
 							if (p) {
 								item.dataset.path = p.path;
 								// 只写标题：语言由列位摆明（左中右英），序号和日期在行首那一格；
-								// 读屏听不出列位 ⇒ aria-label 里补上语言
-								item.textContent = p.title;
-								item.setAttribute('aria-label', `${side === 'zh' ? '中文' : '英文'}：${p.title}`);
+								// 读屏听不出列位 ⇒ aria-label 里补上语言；标题显示统一过智能引号
+								const title = smartQuotes(p.title);
+								item.textContent = title;
+								item.setAttribute('aria-label', `${side === 'zh' ? '中文' : '英文'}：${title}`);
 							} else {
 								// 缺一侧就补个占位：不补的话后面所有行都会错位（这就是网格的代价）
 								item.classList.add('is-missing');
@@ -2020,14 +2367,22 @@ const editorConfig = {
 			/** 把 frontmatter 灌进左侧表单（载入文章、以及「源码里改完 frontmatter 回到正文」共用） */
 			function fillFormFromFrontmatter(path: string) {
 				authorInput.value = String(frontmatter.author ?? '');
+				translatorInput.value = String(frontmatter.translator ?? '');
 				titleInput.value = String(frontmatter.title ?? '');
 				dateInput.value = String(frontmatter.date ?? '').slice(0, 16);
 				slugInput.value = slugOfPath(path);
 				imageInput.value = String(frontmatter.image ?? '');
 				creditInput.value = String(frontmatter.imageCredit ?? '');
 				scoreInput.value = String(frontmatter.score ?? '');
+				pubdateInput.value = String(frontmatter.publishDate ?? '');
+				sourceInput.value = String(frontmatter.source ?? '');
+				sourceUrlInput.value = String(frontmatter.sourceUrl ?? '');
+				// 不认识 / 没写的 license 一律显示默认项（站点也是这么回落的）
+				const lic = String(frontmatter.license ?? '');
+				licenseSelect.value = LICENSES.some((l) => l.key === lic) ? lic : DEFAULT_LICENSE_KEY;
 				syncCreditRow();
 				syncScoreRow();
+				syncPubdateRow();
 				renderChips(); // 含「标记」那一行（草稿 / AI）
 			}
 
@@ -2041,6 +2396,7 @@ const editorConfig = {
 				setMusicLang(detail.path.includes('/en-US/') ? 'en' : 'zh');
 				frontmatter = { ...detail.frontmatter };
 				lang = (posts.find((p) => p.path === path)?.lang ?? 'zh') as 'zh' | 'en';
+				setPostLinkContext(posts, lang); // 文章链接按当前文章语言解析（英文文章指向英文版）
 				// 正文样式（.typography-body）有 html[lang] 分支（中/英字体、中文斜体）⇒ 跟着文章语言切
 				document.documentElement.lang = lang === 'en' ? 'en-US' : 'zh-CN';
 				const p = posts.find((x) => x.path === path);

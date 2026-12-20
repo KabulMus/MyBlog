@@ -13,7 +13,7 @@
 // ⚠️ 本文件是 .mjs：浏览器与 Node 都要能直接 import（别引 node: 内置模块）。
 
 /** frontmatter 字段顺序（写回时保持一致，避免 YAML 抖动） */
-export const FM_ORDER = ['layout', 'title', 'author', 'date', 'image', 'imageCredit', 'draft', 'ai', 'category', 'tags', 'warning', 'score'];
+export const FM_ORDER = ['layout', 'title', 'author', 'translator', 'date', 'publishDate', 'image', 'imageCredit', 'source', 'sourceUrl', 'license', 'draft', 'ai', 'category', 'tags', 'warning', 'score'];
 
 const quoteYaml = (v) => `'${String(v).replace(/'/g, "''")}'`;
 

@@ -1,50 +1,118 @@
 ---
-import licenseBadge from '../assets/cc-by-nc-sa.svg?raw';
+import badgeByNcSa from '../assets/licenses/cc-by-nc-sa-4.0.svg?raw';
+import badgeByNcNd from '../assets/licenses/cc-by-nc-nd-4.0.svg?raw';
+import badgeByNc from '../assets/licenses/cc-by-nc-4.0.svg?raw';
+import badgeBySa from '../assets/licenses/cc-by-sa-4.0.svg?raw';
+import badgeByNd from '../assets/licenses/cc-by-nd-4.0.svg?raw';
+import badgeBy from '../assets/licenses/cc-by-4.0.svg?raw';
+import badgeAllRightsReserved from '../assets/licenses/all-rights-reserved.svg?raw';
+import badgeCc0 from '../assets/licenses/cc0-1.0.svg?raw';
+import badgePublicDomain from '../assets/licenses/public-domain.svg?raw';
 import ccMark from '../assets/cc.svg?raw';
+import { getLicense, licenseUrl as deedUrl, getLicenseName } from '../config/licenses';
+import { smartQuotes } from '../lib/smart-quotes.mjs';
 
 interface Props {
 	title: string;
 	url: string;
 	author: string;
 	date: string;
+	/** 译者（选填，空串不渲染这一栏） */
+	translator?: string;
+	/** 来源（选填，空串不渲染这一栏）：显示的来源文字（如「维基文库」）或直接写 URL */
+	source?: string;
+	/** 来源链接（选填）：点「来源」跳转的地址；不写时若 source 本身是 URL 就拿它当链接 */
+	sourceUrl?: string;
+	/** frontmatter 的 license（许可协议预设 key；空 / 不认识 → 默认 CC BY-NC-SA 4.0） */
+	licenseKey?: string;
 	isEnglish: boolean;
 }
 
-const { title, url, author, date, isEnglish } = Astro.props;
-const licenseUrl = isEnglish
-	? 'https://creativecommons.org/licenses/by-nc-sa/4.0/'
-	: 'https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans';
+const { title, url, author, date, translator = '', source = '', sourceUrl = '', licenseKey = '', isEnglish } = Astro.props;
+const license = getLicense(licenseKey);
+const licenseHref = deedUrl(license, isEnglish ? 'en' : 'zh');
+const licenseName = getLicenseName(license, isEnglish ? 'en' : 'zh');
+const BADGES: Record<string, string> = {
+	'cc-by-nc-sa-4.0': badgeByNcSa,
+	'cc-by-nc-nd-4.0': badgeByNcNd,
+	'cc-by-nc-4.0': badgeByNc,
+	'cc-by-sa-4.0': badgeBySa,
+	'cc-by-nd-4.0': badgeByNd,
+	'cc-by-4.0': badgeBy,
+	'all-rights-reserved': badgeAllRightsReserved,
+	'cc0-1.0': badgeCc0,
+	'public-domain': badgePublicDomain,
+};
+const badgeHtml = BADGES[license.key] ?? ''; // 目前每个预设都有徽标，取不到就不渲染（兜底）
+const translatorText = String(translator || '').trim();
+// 卡片里的文字统一过智能引号（title 从 Layout 传进来时已经转过一次，smartQuotes 对弯引号幂等）
+const displayTitle = smartQuotes(String(title ?? ''));
+const displayAuthor = smartQuotes(String(author ?? ''));
+const displayTranslator = smartQuotes(translatorText);
+const displayLicenseName = smartQuotes(licenseName);
+const displayLicenseText = smartQuotes(isEnglish ? license.en : license.zh);
+// 来源：source 是显示文字（也可以是 URL 本身），sourceUrl 是链接地址。
+// 链接地址只放行 http(s)；没写协议（如 zh.wikisource.org/wiki/…）自动补 https://，其它协议一律忽略。
+const toHttpHref = (raw: string) => {
+	const v = String(raw || '').trim();
+	if (!v) return '';
+	if (/^https?:\/\//i.test(v)) return v;
+	if (v.startsWith('//')) return 'https:' + v;
+	if (/^[a-z][a-z0-9+.-]*:/i.test(v)) return ''; // javascript: / mailto: 等其它协议不认
+	return /\s/.test(v) ? '' : 'https://' + v;
+};
+const sourceText = String(source || '').trim();
+const sourceUrlText = String(sourceUrl || '').trim();
+const sourceHref = toHttpHref(sourceUrlText) || toHttpHref(sourceText);
+const sourceLabel = sourceText || sourceHref;
+const displaySource = smartQuotes(sourceLabel);
 ---
 
 <aside class="copyright-card" data-pagefind-ignore aria-label={isEnglish ? 'Article information' : '文章信息'}>
 	<span class="cc-decoration" aria-hidden="true" set:html={ccMark} />
 	<div class="copyright-heading">
-		<p class="copyright-title">{title}</p>
+		<p class="copyright-title">{displayTitle}</p>
 		<a class="copyright-url" href={url}>{url}</a>
 	</div>
 	<dl class="copyright-details">
 		<div>
 			<dt>{isEnglish ? 'Author' : '作者'}</dt>
-			<dd>{author}</dd>
+			<dd>{displayAuthor}</dd>
 		</div>
-		<div>
-			<dt>{isEnglish ? 'Date' : '日期'}</dt>
-			<dd>{date}</dd>
-		</div>
+		{translatorText && (
+			<div>
+				<dt>{isEnglish ? 'Translator' : '译者'}</dt>
+				<dd>{displayTranslator}</dd>
+			</div>
+		)}
+		{date && (
+			<div>
+				<dt>{isEnglish ? 'Date' : '日期'}</dt>
+				<dd class="copyright-date">{date}</dd>
+			</div>
+		)}
+		{sourceLabel && (
+			<div>
+				<dt>{isEnglish ? 'Source' : '来源'}</dt>
+				<dd>
+					{sourceHref
+						? <a class="source-link" href={sourceHref} target="_blank" rel="noopener noreferrer">{displaySource}</a>
+						: displaySource}
+				</dd>
+			</div>
+		)}
 		<div>
 			<dt>{isEnglish ? 'License' : '许可协议'}</dt>
 			<dd>
-				<a class="license-link" href={licenseUrl} rel="license">CC BY-NC-SA 4.0</a>
+				{licenseHref
+					? <a class="license-link" href={licenseHref} rel="license">{displayLicenseName}</a>
+					: displayLicenseName}
 			</dd>
 		</div>
 	</dl>
 	<div class="license-explanation">
-		<span class="license-badge" aria-hidden="true" set:html={licenseBadge} />
-		<p>
-			{isEnglish
-				? <>You are free to share and adapt this work for non-commercial purposes, <br class="license-line-break" />with attribution and under the same license.</>
-				: <>您可以自由地出于非商业目的共享和演绎本作品，<br class="license-line-break" />惟须署名，并基于相同的许可协议。</>}
-		</p>
+		{badgeHtml && <span class="license-badge" aria-hidden="true" set:html={badgeHtml} />}
+		<p>{displayLicenseText}</p>
 	</div>
 </aside>
 
@@ -131,6 +199,11 @@ const licenseUrl = isEnglish
 		min-width: 0;
 		overflow-wrap: anywhere;
 		font-weight: 550;
+	}
+
+	/* 日期数字等宽（跟站点其它日期/时间一样），换行或数字变化时不跳动 */
+	.copyright-date {
+		font-variant-numeric: tabular-nums;
 	}
 
 	a {

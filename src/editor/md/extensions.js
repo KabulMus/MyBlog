@@ -6,8 +6,9 @@
 import StarterKit from '@tiptap/starter-kit';
 import { Markdown } from 'tiptap-markdown';
 import { RawBlock } from './markdown-io.js';
-import { FootnoteDefGuard, FootnoteRef, FootnoteRenumber, HtmlInline, HtmlInlineRt, InlineMathMarks, AttributionMarks } from './inline-extensions.js';
+import { FootnoteDefGuard, FootnoteRef, FootnoteRenumber, HtmlInline, HtmlInlineRt, TextStyle, InlineMathMarks, AttributionMarks, PostLink } from './inline-extensions.js';
 import { ListTaskItem, ListTaskList } from './list-extensions.js';
+import { BodyHeading } from './body-heading.js';
 
 export const editorExtensions = [
 	// ⚠️ 链接必须关掉 openOnClick：默认值 true 时**在编辑器里点一下链接就把整个标签页带走**
@@ -17,9 +18,11 @@ export const editorExtensions = [
 	//    落点横线（原生拖动，比如拖选中的文字）改成站点主色 —— 选项名是 dropcursor。
 	StarterKit.configure({
 		codeBlock: false,
+		heading: false, // 用下面的 BodyHeading 代替：正文不出现 H1（敲 `# ` 也建成二级标题）
 		link: { openOnClick: false, linkOnPaste: true },
 		dropcursor: { color: 'var(--primary-blue)', width: 2 },
 	}),
+	BodyHeading,
 	Markdown.configure({ html: false, linkify: false, breaks: false, tightLists: true }),
 	RawBlock,
 	// 行内特殊样式：<mark>/<sup>/<sub>/<kbd>/<ruby>（真格式）+ 脚注引用 [^1]
@@ -27,7 +30,11 @@ export const editorExtensions = [
 	//    而序列化按这个顺序写 ⇒ 才能先写 <ruby> 再写 <rt>（反了就成了 <rt>…</rt></ruby>）。
 	HtmlInline,
 	HtmlInlineRt,
+	// 文字样式预设（粗宋 / 粗黑）：<span class="text-style-KEY">…</span>，并进「正文 / 标题」下拉
+	TextStyle,
 	FootnoteRef,
+	// 站内文章链接 {{post slug}}：行内原子节点，显示成图标 + #X · 标题，点击开选文章弹层
+	PostLink,
 	// 护栏：脚注定义段落不能被合并进别的段落（否则 [^N]: … 会跑到行中间、站点就不认了）
 	FootnoteDefGuard,
 	// 自动编号：按正文里引用的出现顺序重排 [^N]（编辑器里就不会出现 1-3-2 这种编号）

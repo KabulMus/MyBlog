@@ -768,7 +768,26 @@ body.is-posts-index .page-hero h1 {
 }
 
 .typography-body p {
-    margin: 0.3rem 0 0.6rem;
+    margin: 0.4rem 0 0.4rem;
+}
+
+/* 文字样式预设（清单见 src/config/text-styles.ts；并在编辑器工具条「正文 / 标题」下拉里）
+   正文写法：<span class="text-style-<key>">文字</span>。
+   编辑器正文容器同样带 .typography-body ⇒ 站点与编辑器共用这一套。
+   粗宋 = 衬线 900；粗黑 = 无衬线（Inter / 思源黑体）900；都是居中放大的整块宣言。 */
+.typography-body .text-style-song {
+    display: block;
+    font-family: 'Source Serif 4', 'Noto Serif SC', serif;
+    font-weight: 900;
+    font-size: 2rem;
+    text-align: center;
+}
+.typography-body .text-style-hei {
+    display: block;
+    font-family: var(--font-inter), 'Noto Sans SC', -apple-system, sans-serif;
+    font-weight: 900;
+    font-size: 2rem;
+    text-align: center;
 }
 
 .typography-body li {
@@ -1104,6 +1123,26 @@ html[lang='zh-CN'] .typography-body i {
     border-bottom-color: var(--primary-blue);
 }
 
+/* 📄 站内文章链接短代码 {{post slug}}（astro.config.mjs 的 remarkPostLink 生成）：
+   空格 + 超链接（图标 + #X · 标题）+ 空格。
+   图标在 <a> 里，currentColor 跟随链接色（不写死 #333），尺寸/基线跟正文汉字对齐；
+   序号数字用等宽数字（tabular-nums），换行/重排时不跳动。
+   链接文本不遵循开明式标点（rehypePunctFullWidth 跳过它，不生成 .punct-full）⇒ 整段保持 halt 半宽；
+   这里再显式声明一次 halt，不依赖上下文继承。 */
+.post-link-icon {
+    display: inline-block;
+    width: 1.1em;
+    height: 1.1em;
+    vertical-align: -0.16em;
+    margin-right: 0.12em; /* 图标与文字之间再拉开一点点（viewBox 内边距之外） */
+}
+.post-link-index {
+    font-variant-numeric: tabular-nums;
+}
+.typography-body a.post-link {
+    font-feature-settings: "liga" 1, "calt" 1, "halt" 1, var(--inter-variant-features);
+}
+
 .typography-body .copyright-card .copyright-url,
 .typography-body .copyright-card .copyright-url:hover {
     color: var(--text-sub);
@@ -1122,10 +1161,13 @@ html[lang='zh-CN'] .typography-body i {
     text-decoration-color: var(--text-sub);
 }
 .typography-body .copyright-card .license-link,
-.typography-body .copyright-card .license-link:hover {
+.typography-body .copyright-card .license-link:hover,
+.typography-body .copyright-card .source-link,
+.typography-body .copyright-card .source-link:hover {
     color: var(--text-main);
 }
-.typography-body .copyright-card .license-link:hover {
+.typography-body .copyright-card .license-link:hover,
+.typography-body .copyright-card .source-link:hover {
     border-bottom-color: var(--text-main);
 }
 

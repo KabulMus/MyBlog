@@ -13,7 +13,7 @@ import { tagNamesZh, tagNamesEn, tagCats, groupTagsByCat } from '../config/tags'
 import { getImage } from 'astro:assets';
 import { getArticleImage } from '../lib/article-images';
 import { getCategoryName, toCatArray } from '../config/categories';
-import { renderTitleHtml, titleToText } from '../lib/posts';
+import { renderTitleHtml, titleToText, smartQuotes } from '../lib/posts';
 
 interface Props {
 	title?: string;
@@ -78,16 +78,19 @@ function warningLabel(w: string, lang: 'zh' | 'en'): string {
 // 标题的引号/emoji 处理统一走 src/lib/posts.ts 的 renderTitleHtml（列表卡片与文章页共用同一套，
 // 免得再出现「内文页能渲染 <i>、卡片上显示字面标签」这种两边不一致）。
 const pageTitle = frontmatter?.title || (frontmatter?.date ? formatDate(frontmatter.date) : '') || title || (isEnglishRoute ? 'My Blog' : '我的博客');
-// 标题允许行内标记（<i> 等）⇒ 渲染用 renderTitleHtml，元信息用 titleToText（剥标签）
+// 标题允许行内标记（<i> 等）⇒ 渲染用 renderTitleHtml，元信息 / 版权卡片用 titleToText（剥标签 + 智能引号）
 const renderedTitle = renderTitleHtml(pageTitle);
 const pageTitleText = titleToText(pageTitle);
 // 文学（tag 含 literature）在标题区右上角叠一个分数（frontmatter.score）：红色半透明、Source Serif 4，
 // 像试卷上老师用红笔批的分数，绝对定位叠在背景上、靠右对齐。没有 score 字段就不渲染。
 const literatureScore = frontmatter?.score != null && frontmatter?.score !== '' ? String(frontmatter.score) : '';
 const isLiteraturePost = Array.isArray(frontmatter?.tags) && frontmatter.tags.includes('literature');
-const ogDescription = description || (isEnglishRoute
+// 摘抄（tags 含 quote）：版权卡片「日期」一栏的值取所摘抄原文的发表日期（frontmatter.publishDate），
+// 不用文章自己的 date（标签仍叫「日期 / Date」）
+const isQuotePost = Array.isArray(frontmatter?.tags) && frontmatter.tags.includes('quote');
+const ogDescription = smartQuotes(description || (isEnglishRoute
     ? "Ethan's blog—music, creation, essays & achievements."
-    : 'Ethan 的博客—音乐、创作、随笔与成就。');
+    : 'Ethan 的博客—音乐、创作、随笔与成就。'));
 const ogImage = 'https://blog.ethan929.com/favicon.webp';
 const pageDate = formatDate(frontmatter?.date || "");
 const pageTime = formatTime(frontmatter?.date || "");
@@ -215,6 +218,29 @@ function formatTime(dateStr: string) {
     return `${h}:${mm}`;
 }
 
+/** 「出版日期」（摘抄文章用）：所摘抄原文的发表日期，可以只写到年 / 年-月 / 年-月-日（没有时间）。
+ *  1918 → 1918年 / 1918；1918-05 → 1918年5月 / May 1918；1918-05-15 → 1918年5月15日 / May 15, 1918。
+ *  也容忍 / 和 . 作分隔符；认不出来就原样返回。 */
+function formatPartialDate(dateStr: string) {
+    const s = String(dateStr || '').trim();
+    const m = s.match(/^(\d{4})(?:[-/.](\d{1,2})(?:[-/.](\d{1,2}))?)?$/);
+    if (!m) return s;
+    const y = +m[1];
+    const mo = m[2] ? +m[2] : 0;
+    const d = m[3] ? +m[3] : 0;
+    if (mo && (mo < 1 || mo > 12)) return s;
+    if (d && (d < 1 || d > 31)) return s;
+    if (isEnglishRoute) {
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'June', 'July', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'];
+        if (!mo) return `${y}`;
+        if (!d) return `${months[mo - 1]} ${y}`;
+        return `${months[mo - 1]} ${d}, ${y}`;
+    }
+    if (!mo) return `${y}年`;
+    if (!d) return `${y}年${mo}月`;
+    return `${y}年${mo}月${d}日`;
+}
+
 // 文章点赞：从路径取 slug（如 /blog/2026-07-01-hi → 2026-07-01-hi）
 const articleSlug = currentPath.startsWith('/blog') ? (currentPath.split('/').pop() || '') : '';
 
@@ -274,7 +300,7 @@ function getLangSwitchHref(pathname: string) {
 		<title>{pageTitleText}</title>
 
 		<!-- Open Graph / 社交分享卡片 -->
-		<meta property="og:site_name" content={isEnglishRoute ? "Ethan's Blog" : 'Ethan 的博客'} />
+		<meta property="og:site_name" content={isEnglishRoute ? smartQuotes("Ethan's Blog") : 'Ethan 的博客'} />
 		<meta property="og:title" content={pageTitleText} />
 		<meta property="og:type" content={frontmatter?.date ? 'article' : 'website'} />
 		<meta property="og:url" content={Astro.url.href} />
@@ -421,7 +447,7 @@ function getLangSwitchHref(pathname: string) {
 													<path fill-rule="evenodd" clip-rule="evenodd" d="M5 10C5 8.89543 5.89543 8 7 8L41 8C42.1046 8 43 8.89543 43 10V38C43 39.1046 42.1046 40 41 40H7C5.89543 40 5 39.1046 5 38V10Z"/>
 													<path fill-rule="evenodd" clip-rule="evenodd" d="M14.5 18C15.3284 18 16 17.3284 16 16.5C16 15.6716 15.3284 15 14.5 15C13.6716 15 13 15.6716 13 16.5C13 17.3284 13.6716 18 14.5 18Z"/>
 													<path d="M15 24L20 28L26 21L43 34V38C43 39.1046 42.1046 40 41 40H7C5.89543 40 5 39.1046 5 38V34L15 24Z"/>
-												</svg> {String(frontmatter.imageCredit)}
+												</svg> {smartQuotes(String(frontmatter.imageCredit))}
 											</span>
 										)}
 									</span>
@@ -567,7 +593,11 @@ function getLangSwitchHref(pathname: string) {
 						title={pageTitleText}
 						url={articleUrl}
 						author={frontmatter?.author || 'Ethan Shaw'}
-						date={pageDate}
+						translator={typeof frontmatter?.translator === 'string' ? frontmatter.translator.trim() : ''}
+						date={isQuotePost ? formatPartialDate(frontmatter?.publishDate) : pageDate}
+						source={typeof frontmatter?.source === 'string' ? frontmatter.source.trim() : ''}
+						sourceUrl={typeof frontmatter?.sourceUrl === 'string' ? frontmatter.sourceUrl.trim() : ''}
+						licenseKey={typeof frontmatter?.license === 'string' ? frontmatter.license.trim() : ''}
 						isEnglish={isEnglishRoute}
 					/>
 				)}

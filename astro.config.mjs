@@ -3,8 +3,8 @@ import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import sitemap from '@astrojs/sitemap';
 import { spawn } from 'node:child_process';
-import { createReadStream, existsSync, readFileSync } from 'node:fs';
-import { extname, resolve, sep } from 'node:path';
+import { createReadStream, existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { extname, join, resolve, sep } from 'node:path';
 import { loadEnv } from 'vite';
 // ⚠️ 这两个模块必须**静态导入**，不要写成 `await import('./scripts/lib/xxx.mjs')`：
 //    astro.config.mjs 由 Vite 用 ModuleRunner 求值，dev server 起来后那个 runner 已经关闭，
@@ -14,60 +14,11 @@ import { loadEnv } from 'vite';
 import * as io from './scripts/lib/post-io.mjs';
 import * as tr from './scripts/lib/translate.mjs';
 import { SENTENCE_END, CLOSERS, BOUNDARY, FOOTNOTE, keepsFullWidth, keepsFullWidthCloser } from './src/lib/punct-width.mjs';
+import { parseFrontmatter } from './src/lib/frontmatter.mjs';
+import { POST_LINK_ICON, POST_LINK_SOURCE, resolvePostLink, postLinkParts } from './src/lib/post-link.mjs';
+import { smartQuotes } from './src/lib/smart-quotes.mjs';
 
-// ⚡️ 智能引号状态机（与 Layout.astro 的 smartQuotes 完全同一套逻辑，等长替换 1:1）。
-// 不依赖任何硬编码单词列表：只靠结构（前后字符 + 是否存在配对的闭引号）判断开引号 / 闭引号 / 撇号。
-function smartQuotesText(text) {
-  text = text.replace(/"([^"\n]*)"/g, '\u201C$1\u201D');
-  const chars = text.split('');
-  const positions = [];
-  for (let i = 0; i < chars.length; i++) {
-    if (chars[i] === "'") positions.push(i);
-  }
-  if (positions.length === 0) return text;
-  const isAlnum = (ch) => /[A-Za-z0-9]/.test(ch);
-  let inQuote = false;
-  for (let i = 0; i < chars.length; i++) {
-    if (chars[i] !== "'") continue;
-    const prev = i > 0 ? chars[i - 1] : '';
-    const next = i < chars.length - 1 ? chars[i + 1] : '';
-    if (inQuote) {
-      if (isAlnum(next)) {
-        chars[i] = '\u2019'; // 后是字母 → 撇号（it's）
-      } else if (next === '' || /\s/.test(next)) {
-        chars[i] = '\u2019'; // 后是空白/结尾 → 闭引号
-        inQuote = false;
-      } else {
-        // 后是标点：若后面还有 ' → 是撇号（如 somethin'.' 中间），否则是闭引号
-        if (positions.some((p) => p > i)) {
-          chars[i] = '\u2019';
-        } else {
-          chars[i] = '\u2019';
-          inQuote = false;
-        }
-      }
-    } else {
-      if (isAlnum(prev)) {
-        chars[i] = '\u2019'; // 前是字母 → 撇号（it's）
-      } else {
-        // 只有后面存在“闭引号候选”（某个 ' 后是非字母/结尾）才当开引号，
-        // 否则是开头撇号缩写（'cause / 'Twas / 'em / 'til）
-        const hasClosing = positions.some(
-          (j) => j > i && (j === chars.length - 1 || !isAlnum(chars[j + 1]))
-        );
-        if (hasClosing) {
-          chars[i] = '\u2018'; // 开引号
-          inQuote = true;
-        } else {
-          chars[i] = '\u2019'; // 开头撇号（'cause 等）
-        }
-      }
-    }
-  }
-  return chars.join('');
-}
-
-// ⚡️ 正文引号统一走上面的状态机（替代 Astro 内置 retext-smartypants 的引号转换，避免其把
+// ⚡️ 正文引号统一走 src/lib/smart-quotes.mjs 的状态机（站点标题 / 编辑器 / post-link 同一份；替代 Astro 内置 retext-smartypants 的引号转换，避免其把
 // 'cause/'Twas 等开头撇号误判为开引号的固有限制）。跨 text 节点拼接 → 统一处理 → 按原长度写回，
 // 保证引号对跨越加粗/链接/代码时也能正确配对；code/pre/KaTeX 等受保护区域原样保留、不参与状态机。
 // 块级元素集合：引号配对只在同一个块级元素内进行，避免跨段落/跨列表项串扰。
@@ -128,7 +79,7 @@ function rehypeSmartQuotesBody() {
       nodes.forEach((t) => {
         full += t.isProtected ? PLACEHOLDER.repeat(t.node.value.length) : t.node.value;
       });
-      const transformed = smartQuotesText(full);
+      const transformed = smartQuotes(full);
       let offset = 0;
       nodes.forEach((t) => {
         const len = t.node.value.length;
@@ -171,25 +122,29 @@ function rehypePunctFullWidth() {
     // 「后面没东西」处理 —— 那就是行尾，该压半宽。
     let text = '';
     const cells = [];
-    (function collect(node) {
+    // 站内文章链接（<a class="post-link">…，remarkPostLink 生成）：链接文本**完全使用 halt 半宽**，
+    // 不遵循开明式标点 —— 文字照常摊进 text（周围标点仍能看见它的邻居），但 cells 记 null
+    // ⇒ 不套 .punct-full / .punct-cjk，整段保持 body 继承的 halt 特性。
+    (function collect(node, inPostLink) {
       if (PROTECTED.has(node.tagName)) { text += BOUNDARY; cells.push(null); return; }
       const cls = node.properties && node.properties.className;
       if (Array.isArray(cls) && cls.includes('katex')) { text += BOUNDARY; cells.push(null); return; }
+      const isPostLink = Array.isArray(cls) && cls.includes('post-link');
       if (node.tagName === 'br') { text += BOUNDARY; cells.push(null); return; } // 硬换行：这里就是行尾
       // 脚注引用（<sup><a data-footnote-ref>…）也是「句末点号后面紧跟注释序号」的那种邻居：
       // 插 FOOTNOTE 哨兵，点号压半宽（跟编辑器的 footnoteRef 原子节点同一待遇）
       if (isFootnoteSup(node)) { text += FOOTNOTE; cells.push(null); return; }
       if (node.type === 'text') {
-        for (let i = 0; i < node.value.length; i++) { text += node.value[i]; cells.push({ node, i }); }
+        for (let i = 0; i < node.value.length; i++) { text += node.value[i]; cells.push(inPostLink ? null : { node, i }); }
         return;
       }
       const children = node.children;
       if (!children) return;
       const isBlock = BLOCK_TAGS.has(node.tagName);
       if (isBlock) { text += BOUNDARY; cells.push(null); }
-      for (const child of children) collect(child);
+      for (const child of children) collect(child, inPostLink || isPostLink);
       if (isBlock) { text += BOUNDARY; cells.push(null); }
-    })(tree);
+    })(tree, false);
 
     // 第二遍：判完再把命中的文本节点按字符切开
     const hits = new Map(); // 文本节点 → Map(字符下标 → 类名)
@@ -436,6 +391,150 @@ function remarkEmbed() {
         '</button></div>';
       children[i] = { type: 'html', value: html };
     }
+  };
+}
+
+// 📄 站内文章链接短代码（行内，可夹在段落文字中间）：
+//   {{post 2026-07-01-hi}}   按目录名（slug）引用（只支持这一种写法）
+// 渲染成：空格 + <a>图标 + #X · 文章标题</a> + 空格。
+//   · X 是正文序号（与文章页标题下的 #X 同一套：同语言、非吐槽、非草稿、按日期正序 1..N），
+//     放在 .post-link-index 里吃 tabular-nums；吐槽没有序号，只显示标题。
+//   · 图标由 src/lib/post-link.mjs 统一提供（编辑器里也用同一份），包在 <a> 里。
+//   · 链接文本不遵循开明式标点逻辑（见下面 rehypePunctFullWidth），整段保持 body 的 halt 半宽。
+// 目标文章跟随当前文章语言：en-US 文章优先链到英文版（英文标题），没有英文版就退回中文版；中文文章同理。
+// 找不到目标（或引用写错，包括老的 {{post #N}}）时原样保留短代码并打一条警告，不拦截构建。
+// ⚠️ 必须挂在行内 text 节点上做，不能像 remarkEmbed 那样整段替换 —— 这个短代码前后通常都有正文。
+const POST_LINK_ROOT = fileURLToPath(new URL('./src/pages/blog', import.meta.url));
+// [子目录, 语言, 是否吐槽] —— 草稿池（drafts/）不参与：草稿不能作为链接目标
+const POST_LINK_DIRS = [
+  { sub: '', lang: 'zh', rant: false, skip: new Set(['en-US', 'rants', 'drafts']) },
+  { sub: 'rants', lang: 'zh', rant: true, skip: new Set() },
+  { sub: 'en-US', lang: 'en', rant: false, skip: new Set(['rants', 'drafts']) },
+  { sub: 'en-US/rants', lang: 'en', rant: true, skip: new Set() },
+];
+let postLinkCache = { sig: '', posts: [] };
+
+function scanPostLinks() {
+  const entries = [];
+  for (const d of POST_LINK_DIRS) {
+    const dir = join(POST_LINK_ROOT, d.sub);
+    if (!existsSync(dir)) continue;
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      if (!e.isDirectory() || d.skip.has(e.name)) continue;
+      const abs = join(dir, e.name, 'index.md');
+      if (!existsSync(abs)) continue;
+      entries.push({ abs, slug: e.name, lang: d.lang, rant: d.rant });
+    }
+  }
+  // 缓存签名：每篇 index.md 的 mtime + 大小。dev 下改标题/日期或增删文章都会变 ⇒ 重建索引
+  const sig = entries
+    .map((e) => {
+      const st = statSync(e.abs);
+      return e.abs + '|' + st.mtimeMs + '|' + st.size;
+    })
+    .sort()
+    .join('\n');
+  if (sig === postLinkCache.sig) return postLinkCache.posts;
+
+  const posts = [];
+  for (const e of entries) {
+    const raw = readFileSync(e.abs, 'utf8');
+    const { data, body } = parseFrontmatter(raw);
+    // 正文目录里标了 draft: true 的也不作为目标
+    if (data.draft === true || data.draft === 'true') continue;
+    const isRant = e.rant || (Array.isArray(data.tags) && data.tags.includes('rant'));
+    const date = String(data.date || '');
+    // 吐槽没有 title（跟编辑器列表 / post-io readMeta 一样拿正文首行当兜底标题）
+    const firstLine =
+      String(body || '')
+        .split('\n')
+        .map((line) => line.replace(/^[\s#>*-]+/, '').trim())
+        .find(Boolean) || '';
+    const title = String(data.title || firstLine.slice(0, 40) || '（无标题）').trim();
+    const url = '/' + ['blog', ...(e.lang === 'en' ? ['en-US'] : []), ...(e.rant ? ['rants'] : []), e.slug].join('/') + '/';
+    posts.push({ slug: e.slug, lang: e.lang, rant: isRant, title, date, url, file: e.abs });
+  }
+  // 正文序号：与 Layout.astro 的 postIndex 同一套（同语言、非吐槽、非草稿、按日期正序 1..N；同日期按文件路径兜底）
+  for (const lang of ['zh', 'en']) {
+    posts
+      .filter((p) => p.lang === lang && !p.rant)
+      .sort((a, b) => new Date(a.date || 0).getTime() - new Date(b.date || 0).getTime() || a.file.localeCompare(b.file))
+      .forEach((p, i) => {
+        p.index = i + 1;
+      });
+  }
+  postLinkCache = { sig, posts };
+  return posts;
+}
+
+function remarkPostLink() {
+  const POST_LINK_RE = new RegExp(POST_LINK_SOURCE, 'g');
+  return (tree, file) => {
+    const filePath = String((file && file.path) || '');
+    const lang = /[\\/]en-US[\\/]/.test(filePath) ? 'en' : 'zh';
+    const posts = scanPostLinks(); // 带缓存（按 mtime/大小签名），每篇只重建一次索引
+    const walk = (node) => {
+      const kids = node.children;
+      if (!Array.isArray(kids)) return;
+      const out = [];
+      let changed = false;
+      for (const child of kids) {
+        // 已有链接里不能再塞 <a>；代码/公式/HTML 等节点没有 children，不会被误伤
+        if (child.type === 'link' || child.type === 'linkReference') {
+          out.push(child);
+          continue;
+        }
+        if (child.type === 'text' && child.value.includes('{{')) {
+          const value = child.value;
+          const parts = [];
+          let last = 0;
+          let m;
+          POST_LINK_RE.lastIndex = 0;
+          while ((m = POST_LINK_RE.exec(value))) {
+            const post = resolvePostLink(posts, m[1], lang);
+            if (!post) {
+              console.warn(`[post-link] 找不到文章 "${m[1]}"（${filePath || '未知文件'}），短代码原样保留（只支持 {{post 目录名}}）`);
+              continue;
+            }
+            if (m.index > last) parts.push({ type: 'text', value: value.slice(last, m.index) });
+            const { index, title } = postLinkParts(post);
+            // 图标包在 <a> 里（currentColor 跟随链接色）；序号单独包 span 吃 tabular-nums
+            const linkChildren = [{ type: 'html', value: POST_LINK_ICON }];
+            if (index != null) {
+              linkChildren.push(
+                { type: 'html', value: '<span class="post-link-index">' },
+                { type: 'text', value: '#' + index },
+                { type: 'html', value: '</span>' },
+                { type: 'text', value: ' · ' },
+              );
+            }
+            linkChildren.push({ type: 'text', value: title });
+            parts.push(
+              { type: 'text', value: ' ' },
+              {
+                type: 'link',
+                url: post.url,
+                title: null,
+                data: { hProperties: { className: ['post-link'] } },
+                children: linkChildren,
+              },
+              { type: 'text', value: ' ' },
+            );
+            last = m.index + m[0].length;
+          }
+          if (parts.length) {
+            if (last < value.length) parts.push({ type: 'text', value: value.slice(last) });
+            out.push(...parts);
+            changed = true;
+            continue;
+          }
+        }
+        if (child.children) walk(child);
+        out.push(child);
+      }
+      if (changed) node.children = out;
+    };
+    walk(tree);
   };
 }
 
@@ -1179,7 +1278,7 @@ export default defineConfig({
     // 中文两族通过 FontFaces 中的 Google Fonts CSS API <link> 加载，以避免将大量 unicode-range 规则内联进页面。
   ],
   markdown: {
-    remarkPlugins: [remarkFigure, remarkAttribution, remarkEmbed, remarkAbc, remarkJianpu, remarkScoreSwitch, remarkMusic, remarkMath], // ⚡️ 图片尺寸/图注 + 出处行 + 视频短代码 + ABC 五线谱 + 简谱 + 「紧贴的两种记谱法合成切换器」+ 音乐卡片 + 识别 $ $$ 语法
+    remarkPlugins: [remarkFigure, remarkAttribution, remarkEmbed, remarkAbc, remarkJianpu, remarkScoreSwitch, remarkMusic, remarkMath, remarkPostLink], // ⚡️ 图片尺寸/图注 + 出处行 + 视频短代码 + ABC 五线谱 + 简谱 + 「紧贴的两种记谱法合成切换器」+ 音乐卡片 + 识别 $ $$ 语法 + 站内文章链接短代码 {{post …}}
     rehypePlugins: [rehypeKatex, rehypeSmartQuotesBody, rehypePunctFullWidth, rehypeLazyImages, rehypeWrapTables], // 正文图片默认懒加载；宽表格套横向滚动容器；独立题图由 Layout 提高优先级
     // ⚡️ 关闭内置 smartypants 的引号转换，改由 rehypeSmartQuotesBody 统一接管；
     //    保留破折号/省略号；backticks 也关闭（否则正文两个单引号 '' 会被合并成右双引号 ”）

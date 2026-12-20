@@ -8,7 +8,8 @@
 import { Node } from '@tiptap/core';
 import { createBlockNodeView, CAPTION_LINE_RE } from './block-views.js';
 import { INLINE_TAG_MARKS, RT_TAGS } from './inline-extensions.js';
-import { encodeInlineMath, repairInlineMathForSave } from './inline-math.js';
+import { encodeInlineMath, repairInlineMathForSave, mapOutsideInlineCode } from './inline-math.js';
+import { postLinkRegExp } from '../../lib/post-link.mjs';
 
 const FENCE_RE = /^(\s*)(`{3,}|~{3,})(.*)$/;
 const HTML_BLOCK_RE = /^<([a-zA-Z][\w-]*|\/[a-zA-Z][\w-]*|!--|!DOCTYPE)/;
@@ -29,6 +30,14 @@ const RICH_TAG_RE = new RegExp('<(\\/?)(' + INLINE_TAG_MARKS.join('|') + ')\\s*>
 /** 其他行内 HTML 标签（<ruby> <br> …）：解析器要么丢掉、要么转义，所以整标签换成占位符，写回时原样还原 */
 const INLINE_TAG_RE = /<\/?[a-zA-Z][\w-]*(?:\s[^<>]*)?\/?>/g;
 /**
+ * 文字样式预设的开标签 `<span class="text-style-KEY">` 与对应的 `</span>`：
+ * 加载后变成 textStyle mark（真格式，直接看到样式），写回原样。只认这一种写法（单/双引号均可）。
+ * ⚠️ 裸的 `</span>` 只有在前面有未闭合的 text-style 开标签时才配对，否则仍按普通行内 HTML 保护。
+ */
+const TEXT_STYLE_TAG_RE = /<span\s+class=["']text-style-([\w-]+)["']\s*>|<\/span\s*>/gi;
+/** 独占一行、以文字样式 span 开头的行不算「HTML 块」⇒ 交给 markdown 流程（否则编辑器里只会显示成原始 HTML 卡片） */
+const TEXT_STYLE_LINE_RE = /^<span\s+class=["']text-style-[\w-]+["']\s*>/i;
+/**
  * 本次 loadBody 保护起来的片段（dumpBody 时还原）。每项都带 raw = 原文：
  *   · raw       —— 整个片段原样吐回（未知标签、认不出的东西）
  *   · open/close —— 成对的 mark/sup/sub/kbd，加载后换成真 mark（pair 是配对号）
@@ -38,6 +47,8 @@ const INLINE_TAG_RE = /<\/?[a-zA-Z][\w-]*(?:\s[^<>]*)?\/?>/g;
 let savedInline = [];
 /** 脚注引用/定义 `[^1]` —— 本站走 remark-gfm 脚注，被转义成 \[^1\] 就废了 */
 const FOOTNOTE_RE = /\[\^[^\]\n]*\]/g;
+/** 站内文章链接短代码 `{{post slug}}` —— 加载后换成 postLink 原子节点，序列化原样写回 */
+const POST_LINK_RE = postLinkRegExp('g');
 
 const protectInline = (text) => {
 	const keepRaw = (raw) => {
@@ -45,13 +56,36 @@ const protectInline = (text) => {
 		return TOK + (savedInline.length - 1) + TOK;
 	};
 	const stack = []; // 配对的标签栈（按名字找最近的同名开标签）
+	const styleStack = []; // 文字样式 <span class="text-style-KEY"> 的开标签栈（配对 </span> 用）
 	// ⚠️ 行内公式的保护要**最先**做（\$ 之外）：算上 `<b>`、`[^1]` 这类东西 ——
 	//    公式里的 `<b>` 是「小于 b」不是 HTML 标签，`[^1]` 也不是脚注。
 	const mathProtected = encodeInlineMath(text.replace(/\\\$/g, DALLAR));
-	return mathProtected
+	// ⚠️ 行内代码（`…`）里的 {{post …}} 是示例文字，不能换成节点 —— 只处理代码 span 之外的片段
+	const postLinkProtected = mapOutsideInlineCode(mathProtected, (seg) =>
+		seg.replace(POST_LINK_RE, (m, slug) => {
+			savedInline.push({ type: 'postlink', raw: m, slug });
+			return TOK + (savedInline.length - 1) + TOK;
+		})
+	);
+	return postLinkProtected
 		.replace(FOOTNOTE_RE, (m) => {
 			savedInline.push({ type: 'footnote', raw: m, label: m.slice(2, -1) });
 			return TOK + (savedInline.length - 1) + TOK;
+		})
+		.replace(TEXT_STYLE_TAG_RE, (m, key) => {
+			if (key) {
+				const index = savedInline.length;
+				const styleKey = key.toLowerCase();
+				savedInline.push({ type: 'open', tag: 'span', raw: m, styleKey });
+				styleStack.push({ index, styleKey });
+				return TOK + index + TOK;
+			}
+			if (styleStack.length) {
+				const item = styleStack.pop();
+				savedInline.push({ type: 'close', tag: 'span', raw: m, openIndex: item.index });
+				return TOK + (savedInline.length - 1) + TOK;
+			}
+			return keepRaw(m); // 没有对应的 text-style 开标签 ⇒ 普通行内 HTML，原样保护
 		})
 		.replace(RICH_TAG_RE, (m, slash, rawTag) => {
 			const tag = rawTag.toLowerCase();
@@ -208,7 +242,8 @@ export function splitBody(body) {
 			continue;
 		}
 
-		if (HTML_BLOCK_RE.test(line.trim())) {
+		// 文字样式 span 开头的行不是 HTML 块：要交给 markdown 流程变成 textStyle 真格式（见 TEXT_STYLE_LINE_RE）
+		if (HTML_BLOCK_RE.test(line.trim()) && !TEXT_STYLE_LINE_RE.test(line.trim())) {
 			flush();
 			const block = [];
 			for (; i < lines.length; i++) {
@@ -253,14 +288,18 @@ function applySentinels(editor, parts) {
 /**
  * 把行内占位符换成真格式：
  *   ① 成对的 mark/sup/sub/kbd → 给中间那段文字打上 htmlInline mark，然后删掉两个占位符；
- *   ② 脚注引用 → 换成 footnoteRef 原子节点。
+ *      成对的 <span class="text-style-KEY">…</span> → 打上 textStyle mark（带 key）；
+ *   ② 脚注引用 → 换成 footnoteRef 原子节点；
+ *   ③ 站内文章链接 {{post slug}} → 换成 postLink 原子节点（attrs.slug 是唯一真源，序列化原样写回）。
  * ⚠️ 先 addMark（不改位置），再**从后往前**做替换/删除（这样前面算好的位置不会被后面动过的文档推偏）。
  */
 function applyInlineRich(editor) {
 	const markType = editor.schema.marks.htmlInline;
 	const rtType = editor.schema.marks.htmlInlineRt;
+	const styleType = editor.schema.marks.textStyle;
 	const fnType = editor.schema.nodes.footnoteRef;
-	if (!savedInline.length || (!markType && !fnType)) return;
+	const plType = editor.schema.nodes.postLink;
+	if (!savedInline.length || (!markType && !fnType && !plType && !styleType)) return;
 	// 标签 → mark 类型：嵌套的 rt/rp 用另一种 mark，否则跟 <ruby> 撞「同类型不能叠」的规则
 	const typeFor = (tag) => (RT_TAGS.includes(tag) ? rtType : markType);
 
@@ -284,7 +323,7 @@ function applyInlineRich(editor) {
 	const closed = [];
 	for (const op of ops) {
 		if (op.info.type === 'open') opens.set(op.info, op);
-		else if (op.info.type === 'footnote') singles.push(op);
+		else if (op.info.type === 'footnote' || op.info.type === 'postlink') singles.push(op);
 	}
 	for (const op of ops) {
 		if (op.info.type !== 'close') continue;
@@ -294,6 +333,11 @@ function applyInlineRich(editor) {
 
 	const tr = editor.state.tr;
 	for (const rec of closed) {
+		if (rec.open.info.styleKey) {
+			// 文字样式：<span class="text-style-KEY">…</span> → textStyle mark（key 是预设名）
+			if (styleType) tr.addMark(rec.open.end, rec.close.start, styleType.create({ key: rec.open.info.styleKey }));
+			continue;
+		}
 		const t = typeFor(rec.tag);
 		if (t) tr.addMark(rec.open.end, rec.close.start, t.create({ tag: rec.tag }));
 	}
@@ -301,6 +345,7 @@ function applyInlineRich(editor) {
 	const kills = [...singles, ...closed.flatMap((r) => [r.open, r.close])].sort((a, b) => b.start - a.start);
 	for (const op of kills) {
 		if (op.info.type === 'footnote' && fnType) tr.replaceWith(op.start, op.end, fnType.create({ label: op.info.label }));
+		else if (op.info.type === 'postlink' && plType) tr.replaceWith(op.start, op.end, plType.create({ slug: op.info.slug }));
 		else tr.delete(op.start, op.end);
 	}
 	if (tr.docChanged) editor.view.dispatch(tr);

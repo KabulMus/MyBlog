@@ -1394,9 +1394,22 @@ html.is-card-dragging { user-select: none; }
 	transition: border-color 0.2s ease;
 }
 
+/* 「更多」面板里的下拉（许可协议）：借 .editor-select 那一整套（含 base-select 弹层与箭头），
+   尺寸 / 弹性对齐同一行的输入框。 */
+.fm-row select.editor-select {
+	flex: 1 1 200px;
+	width: auto;
+	min-width: 0;
+	max-width: none;
+	padding: 4px 32px 4px 9px;
+	font-size: 0.8rem;
+	font-weight: 400;
+}
+
 /* hover 直接转主色（跟下拉框、按钮那一套保持一致） */
 .fm-row input:hover,
-.fm-date-input:hover { border-color: var(--primary-blue); }
+.fm-date-input:hover { color: var(--text-main); border-color: var(--primary-blue); }
+.fm-row select.editor-select:hover { border-color: var(--primary-blue); }
 .fm-row input:focus-visible,
 .fm-date-input:focus-visible { border-color: var(--primary-blue); }
 
@@ -1494,13 +1507,12 @@ html.is-card-dragging { user-select: none; }
    分类/标签/内容警告不动 —— 那几排 chip 本来就宽，基准 260 正是让它们该换行时换行。 */
 .fm-chips--flags { flex: 0 1 auto; }
 
-/* ── 「标记 / 分类 / 标签 / 内容警告」在手机上并成一个下拉 ──────────────
-   宽屏（≥561）：那盒 .fm-meta 是 `display: contents`，四组直接当 .fm-row--meta 的子项排成四行
-   （跟以前一模一样，每个小标题还是 56px 那一列），触发器 .fm-dd 平时 display: none。
-   手机：四行 128px 实在占地方（用户要求并起来）⇒ 那盒变成一个 popover（HTML 自带的开关，
-   popovertarget 指过去，零 JS），触发器上那行字汇总已选项 ⇒ 四行变一行 27px。 */
+/* ── 「题图 / 标记 / 分类 / 标签 / 内容警告」并成一个下拉（所有宽度） ──────────
+   这五组一共五六行、实在占地方 ⇒ 不管宽屏窄屏统一收进一个 popover 下拉（HTML 自带的开关，
+   popovertarget 指过去，零 JS），触发器上那行字汇总已选项 ⇒ 五行变一行 27px，编辑区纵向留给正文。
+   （以前只有 ≤560px 这样收，现在宽屏也收。） */
 
-/* 面板里的五组：宽屏时它们就是「行」，手机时是弹层里的一段（小标题 + 内容） */
+/* 面板里的五组：弹层里的一段（小标题 + 内容） */
 .fm-meta-group {
 	display: flex;
 	align-items: center;
@@ -1533,22 +1545,19 @@ html.is-card-dragging { user-select: none; }
 /* 没挂「文学」tag 就没有「分数」这一栏（JS 按 tags 是否含 literature 切 [hidden]，同理得显式写） */
 .fm-score-row[hidden] { display: none; }
 
-/* 宽屏：容器不参与布局（它只是手机弹层的外壳），四组直接排在下面的 .fm-row--meta 里 */
-.fm-meta { display: contents; }
+/* 不是摘抄（tags 不含 quote）就没有「出版日期」这一栏（同理显式写） */
+.fm-pubdate-row[hidden] { display: none; }
 
-.fm-row--meta {
-	/* ⚠️ 必须写 align-items: stretch：`.fm-row` 给的是 center，而这里改成了纵向 flex，
-	   交叉轴是**横向** —— center 会让四组缩成内容宽（小标题列全歪） */
-	align-items: stretch;
-	flex-direction: column;
-}
+/* 这一行只剩触发器那枚按钮（面板是 popover，显隐/摆位都归 UA） */
+.fm-row--meta { display: block; }
 
 .fm-dd {
-	display: none;
+	display: flex;
 	align-items: center;
 	justify-content: space-between;
 	gap: 8px;
-	/* 手机上这一行只有它一枚，跟内容走（要占满整行就给宽） */
+	/* 这一行只有它一枚，占满整行 */
+	width: 100%;
 	flex: 1 1 auto;
 	min-width: 0;
 	padding: 4px 9px;
@@ -1593,70 +1602,44 @@ html.is-card-dragging { user-select: none; }
    （:has() + 相邻兄弟 ⇒ 不用 JS 挂类；跟顶部文章下拉那枚箭头的手感一致） */
 .fm-dd:has(+ .fm-meta[popover]:popover-open) .fm-dd-arrow { rotate: 180deg; }
 
-/* ⚠️ 宽屏（≥561）必须把那几个属性显式还原：那盒带着 popover 属性，而 UA 对 [popover] 是
-   **无条件**给「position: fixed + inset: 0 + margin: auto + overflow: auto + 系统描边/底色 +
-   0.25em 内边距」的；这里用作者声明把它的 display: none 盖成了 contents，于是其余几条全都还在 ⇒
-   不还原的话，宽屏下它会变成屏幕正中一坨浮动方块（踩过）。 */
-@media (min-width: 561px) {
-	.fm-meta[popover] {
-		position: static;
-		inset: auto;
-		margin: 0;
-		width: auto;
-		height: auto;
-		overflow: visible;
-		padding: 0;
-		border: 0;
-		background: none;
-	}
+/* ⚠️ 位置与外观全部写在**基础态**上（收起/展开两条都吃这一份），不写在 :popover-open 里：
+   ① 只写在展开态 ⇒ 收起时状态一换，补间规则就跟着失效，退出根本没动画（只进不出）；
+   ② 同理，位置那几条若只写在展开态，退出补间期间它们会**瞬间回退**到 UA 给 [popover] 的那套
+      （position: fixed + inset: 0 + margin: auto）⇒ 面板先「跳」到屏幕正中再淡出（用户报的就是这个）。
+   transition 里 display / overlay 配 allow-discrete 才把「进出场」也纳进补间。 */
+.fm-meta[popover] {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	position-area: bottom span-all;
+	margin: 6px 12px 0;
+	width: auto;
+	max-width: none;
+	max-height: min(320px, 55vh);
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	padding: 8px;
+	background: var(--card-bg);
+	border: 1px solid var(--item-border);
+	border-radius: 10px;
+	box-shadow: var(--card-hover-shadow);
+	transition: opacity 0.16s ease, transform 0.16s ease, display 0.16s allow-discrete, overlay 0.16s allow-discrete;
 }
 
-@media (max-width: 560px) {
-	.fm-dd { display: flex; width: 100%; }
+/* 收起态：只负责「不显示 + 淡到透明 + 略往上缩」，位置/外观照旧继承上面那条。
+   （popover 收起时本来就被 UA 判成 display: none，这里显式写一遍更稳。）
+   ⚠️ 内联轴用 span-all + 左右外边距（跟顶部文章下拉同一个套路）：若只用 span-right，
+   内容一宽就会被浏览器往左推、右边缘贴死窗口（左边留缝右边没有）。 */
+.fm-meta[popover]:not(:popover-open) {
+	display: none;
+	opacity: 0;
+	transform: translateY(-4px) scale(0.985);
+}
 
-	/* 手机上这一行只剩触发器那枚按钮（面板是 popover，显隐/摆位都归 UA） */
-	.fm-row--meta { display: block; }
-
-	/* ⚠️ 位置与外观全部写在**基础态**上（收起/展开两条都吃这一份），不写在 :popover-open 里：
-	   ① 只写在展开态 ⇒ 收起时状态一换，补间规则就跟着失效，退出根本没动画（只进不出）；
-	   ② 同理，位置那几条若只写在展开态，退出补间期间它们会**瞬间回退**到 UA 给 [popover] 的那套
-	      （position: fixed + inset: 0 + margin: auto）⇒ 面板先「跳」到屏幕正中再淡出（用户报的就是这个）。
-	   transition 里 display / overlay 配 allow-discrete 才把「进出场」也纳进补间。 */
-	.fm-meta[popover] {
-		display: flex;
-		flex-direction: column;
-		gap: 8px;
-		position-area: bottom span-all;
-		margin: 6px 12px 0;
-		width: auto;
-		max-width: none;
-		max-height: min(320px, 55vh);
-		overflow-y: auto;
-		overscroll-behavior: contain;
-		padding: 8px;
-		background: var(--card-bg);
-		border: 1px solid var(--item-border);
-		border-radius: 10px;
-		box-shadow: var(--card-hover-shadow);
-		transition: opacity 0.16s ease, transform 0.16s ease, display 0.16s allow-discrete, overlay 0.16s allow-discrete;
-	}
-
-	/* 收起态：只负责「不显示 + 淡到透明 + 略往上缩」，位置/外观照旧继承上面那条。
-	   （popover 收起时本来就被 UA 判成 display: none，这里显式写一遍，免得宽屏那条
-	   display: contents 把它拽出来 —— 作者声明优先于 UA 声明。）
-	   ⚠️ 内联轴用 span-all + 左右外边距（跟顶部文章下拉同一个套路）：若只用 span-right，
-	   内容一宽就会被浏览器往左推、右边缘贴死窗口（左边留缝右边没有）。 */
-	.fm-meta[popover]:not(:popover-open) {
-		display: none;
+@starting-style {
+	.fm-meta[popover]:popover-open {
 		opacity: 0;
 		transform: translateY(-4px) scale(0.985);
-	}
-
-	@starting-style {
-		.fm-meta[popover]:popover-open {
-			opacity: 0;
-			transform: translateY(-4px) scale(0.985);
-		}
 	}
 }
 
@@ -2771,4 +2754,88 @@ body .editor-prose h6 {
 	background: var(--primary-blue);
 	border-color: transparent;
 	opacity: 0.85;
+}
+
+/* ── 站内文章链接弹层（.editor-postlink-pop，外形/动效沿用 .editor-linkpop）──── */
+.editor-postlink-pop {
+	width: 320px;
+}
+
+.pl-list {
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+	max-height: 248px;
+	margin: 0 -4px;
+	overflow-y: auto;
+}
+
+button.pl-item {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+	width: 100%;
+	padding: 5px 8px;
+	font: inherit;
+	font-size: 0.8rem;
+	color: var(--text-main);
+	text-align: left;
+	background: transparent;
+	border: 0;
+	border-radius: 6px;
+	cursor: pointer;
+}
+
+button.pl-item:hover,
+button.pl-item:focus-visible,
+button.pl-item.is-active {
+	color: var(--primary-blue);
+	background: var(--color-blue-bg);
+	outline: none;
+}
+
+.pl-num {
+	flex: 0 0 auto;
+	min-width: 2.4em;
+	font-size: 0.72rem;
+	font-weight: 600;
+	color: var(--text-sub);
+	font-variant-numeric: tabular-nums;
+}
+
+button.pl-item:hover .pl-num,
+button.pl-item:focus-visible .pl-num,
+button.pl-item.is-active .pl-num {
+	color: inherit;
+}
+
+.pl-title {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.pl-empty {
+	padding: 12px 8px;
+	font-size: 0.78rem;
+	color: var(--text-sub);
+	text-align: center;
+}
+
+/* 编辑器正文里的文章链接节点（PostLink 的 NodeView 渲染成 <a class="post-link md-post-link">）：
+   站点样式（main.css 的 .post-link-* / .typography-body a）已经生效，这里只补编辑器专属的两点：
+   · 找不到目标时是灰色原文占位（跟站点「原样保留短代码」对应），不能长成链接样；
+   · 普通点击 = 改目标 / 移除，Ctrl/⌘+点击 = 打开文章页（沿用 docHost 的既有监听）。 */
+.editor-prose a.md-post-link {
+	cursor: pointer;
+}
+
+.editor-prose a.md-post-link.is-missing {
+	font-family: var(--ed-font-mono);
+	font-size: 0.9em;
+	color: var(--text-sub);
+	border-bottom: 1px dashed var(--item-border);
+	white-space: nowrap;
 }

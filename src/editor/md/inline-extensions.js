@@ -15,6 +15,7 @@ import { Extension, Mark, Node } from '@tiptap/core';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { SENTENCE_END, CLOSERS, BOUNDARY, FOOTNOTE, keepsFullWidth, keepsFullWidthCloser } from '../../lib/punct-width.mjs';
+import { POST_LINK_ICON, resolvePostLink, postLinkParts } from '../../lib/post-link.mjs';
 import { INLINE_CODE_MASK, scanInlineMath } from './inline-math.js';
 
 /** 能当「真格式」用的行内 HTML 标签（markdown-io 那边也按这个名单识别成对标签）
@@ -64,6 +65,45 @@ export const HtmlInline = makeInlineMark('htmlInline', RICH_TAGS);
 
 /** <rt> <rp>：ruby 里面那层，必须是另一种 mark（否则跟 <ruby> 撞"同类型不能叠"的规则） */
 export const HtmlInlineRt = makeInlineMark('htmlInlineRt', RT_TAGS);
+
+/**
+ * 文字样式预设（粗宋 / 粗黑）：<span class="text-style-KEY">…</span> → 带 key 的 mark。
+ *   · 样式规则在 main.css 的 .typography-body .text-style-<key>（编辑器正文也带 .typography-body ⇒ 直接看到最终样式）；
+ *   · 预设清单在 src/config/text-styles.ts，工具条「样式」菜单按清单套用 / 取消；
+ *   · 序列化回 `<span class="text-style-<key>">…</span>`，与手写 markdown 完全一致（往返不动它）。
+ *   ⚠️ 配对解析在 md/markdown-io.js 的 protectInline（只认这一种写法，不带别的属性）。
+ */
+export const TextStyle = Mark.create({
+	name: 'textStyle',
+	addAttributes() {
+		return {
+			key: {
+				default: '',
+				parseHTML: (el) => {
+					const m = /(?:^|\s)text-style-([\w-]+)/.exec(el.getAttribute('class') || '');
+					return m ? m[1] : null;
+				},
+			},
+		};
+	},
+	parseHTML() {
+		return [{ tag: 'span[class*="text-style-"]' }];
+	},
+	renderHTML({ mark }) {
+		return ['span', { class: 'text-style-' + mark.attrs.key }, 0];
+	},
+	addStorage() {
+		return {
+			markdown: {
+				serialize: {
+					open: (state, mark) => '<span class="text-style-' + mark.attrs.key + '">',
+					close: () => '</span>',
+					parse: {},
+				},
+			},
+		};
+	},
+});
 
 /** 脚注引用 [^1]（行内原子节点；定义行 [^1]: … 就是「引用节点 + 冒号 + 文字」） */
 export const FootnoteRef = Node.create({
@@ -127,6 +167,126 @@ export const FootnoteRef = Node.create({
 			markdown: {
 				serialize(state, node) {
 					state.write('[^' + node.attrs.label + ']');
+				},
+				parse: {},
+			},
+		};
+	},
+});
+
+/* ── 站内文章链接 {{post slug}} ─────────────────────────────
+   站点渲染层是 astro.config.mjs 的 remarkPostLink：空格 + <a>图标 + #X · 标题</a> + 空格。
+   编辑器里是行内原子节点 postLink（attrs.slug 是唯一真源）：
+     · 画面按文章列表解析成「图标 + #X · 标题」（跟站点一致，序号 tabular-nums）；
+     · 序列化回 `{{post slug}}`，往返一个字符都不改；
+     · 点它打开选文章的弹层（改目标 / 移除），Ctrl/⌘+点击走既有逻辑打开文章页。
+   文章列表 / 当前语言由 index.astro 在 loadList / loadPost 时灌进来（setPostLinkContext）；
+   弹层由 index.astro 注册（setPostLinkEditHandler）。往返自检页没灌上下文 ⇒ 显示成灰色原文占位。 */
+let postLinkCtx = { posts: [], lang: 'zh' };
+let postLinkEditHandler = null;
+const postLinkListeners = new Set();
+
+/** 灌入文章列表与当前文章语言，并刷新所有已挂载的文章链接节点 */
+export function setPostLinkContext(posts, lang) {
+	postLinkCtx = { posts: posts || [], lang: lang === 'en' ? 'en' : 'zh' };
+	for (const fn of postLinkListeners) {
+		try { fn(); } catch { /* 视图拆建过程中忽略 */ }
+	}
+}
+
+/** 注册「点击文章链接」回调：({ slug, pos, el }) => void */
+export function setPostLinkEditHandler(fn) {
+	postLinkEditHandler = typeof fn === 'function' ? fn : null;
+}
+
+export const PostLink = Node.create({
+	name: 'postLink',
+	group: 'inline',
+	inline: true,
+	atom: true,
+	selectable: true,
+	addAttributes() {
+		return {
+			slug: {
+				default: '',
+				parseHTML: (el) => el.getAttribute('data-post-slug') ?? '',
+			},
+		};
+	},
+	parseHTML() {
+		return [{ tag: 'a[data-post-slug]' }];
+	},
+	// 只在复制/导出 HTML 的兜底路径里用到；正文往返走 addStorage.markdown
+	renderHTML({ node }) {
+		return ['a', { class: 'post-link', 'data-post-slug': node.attrs.slug }, '{{post ' + node.attrs.slug + '}}'];
+	},
+	addNodeView() {
+		return ({ node, getPos }) => {
+			const dom = document.createElement('a');
+			dom.className = 'post-link md-post-link';
+			dom.contentEditable = 'false';
+			let current = node;
+			const render = () => {
+				const slug = String(current.attrs.slug || '');
+				const post = resolvePostLink(postLinkCtx.posts, slug, postLinkCtx.lang);
+				dom.dataset.postSlug = slug;
+				dom.classList.remove('is-missing');
+				dom.innerHTML = '';
+				if (!post) {
+					// 列表未加载 / 找不到目标：显示灰色原文（跟站点「原样保留短代码」一个意思）
+					dom.removeAttribute('href');
+					dom.classList.add('is-missing');
+					dom.textContent = '{{post ' + slug + '}}';
+					return;
+				}
+				dom.setAttribute('href', post.url);
+				dom.insertAdjacentHTML('beforeend', POST_LINK_ICON);
+				const { index, title } = postLinkParts(post);
+				if (index != null) {
+					const idx = document.createElement('span');
+					idx.className = 'post-link-index';
+					idx.textContent = '#' + index;
+					dom.appendChild(idx);
+					dom.appendChild(document.createTextNode(' · '));
+				}
+				dom.appendChild(document.createTextNode(title));
+			};
+			const onClick = (e) => {
+				if (e.ctrlKey || e.metaKey) return; // Ctrl/⌘+点击交给 index.astro 的「打开链接」监听
+				if (e.button !== 0) return;
+				e.preventDefault();
+				if (postLinkEditHandler) postLinkEditHandler({ slug: String(current.attrs.slug || ''), pos: Number(getPos()), el: dom });
+			};
+			dom.addEventListener('click', onClick);
+			postLinkListeners.add(render);
+			render();
+			return {
+				dom,
+				update(updated) {
+					if (updated.type.name !== 'postLink') return false;
+					current = updated;
+					render();
+					return true;
+				},
+				// 整块交给 DOM 自己处理点击（不让 ProseMirror 去摆选区/开 NodeSelection）
+				stopEvent(e) {
+					return e.type === 'click' || e.type === 'mousedown' || e.type === 'mouseup';
+				},
+				ignoreMutation() {
+					return true;
+				},
+				destroy() {
+					dom.removeEventListener('click', onClick);
+					postLinkListeners.delete(render);
+				},
+			};
+		};
+	},
+	addStorage() {
+		return {
+			markdown: {
+				serialize(state, node) {
+					state.write('{{post ' + node.attrs.slug + '}}');
 				},
 				parse: {},
 			},

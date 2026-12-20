@@ -75,8 +75,9 @@ function maskInlineCode(text) {
 	return out + text.slice(cursor);
 }
 
-/** 只处理行内代码**之外**的片段（代码内容原样保留） */
-function mapOutsideInlineCode(text, transform) {
+/** 只处理行内代码**之外**的片段（代码内容原样保留）。
+ *  markdown-io 的 protectInline 也用它跳过程序代码里的 {{post …}} 短代码。 */
+export function mapOutsideInlineCode(text, transform) {
 	const spans = findInlineCodeSpans(text);
 	if (!spans.length) return transform(text);
 	let out = '';
