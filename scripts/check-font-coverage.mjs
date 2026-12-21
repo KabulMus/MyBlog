@@ -331,7 +331,14 @@ function tryCmap(relPath) {
 // 所以先把它们的 cmap 收进来，再跑缺字检查。
 // Musical 与 Icons 已迁到共享层，运行时由 static.ethan929.com 提供；
 // scripts/fonts/ 保留一份构建期副本，只用于校验字形，不再随站点发布。
-const localFontDirs = ['public/fonts', 'scripts/fonts'].filter((dir) => existsSync(join(ROOT, dir)));
+// KaTeX 自带字体（public/katex/<version>/fonts/*.woff2）同理：katex.min.css 的 @font-face 没有 unicode-range，
+// 数学公式里的符号（如 ⊊ U+228A、≐ U+2250）靠它渲染 ⇒ 也读 cmap 并进覆盖集。
+const katexFontDirs = existsSync(join(ROOT, 'public/katex'))
+  ? readdirSync(join(ROOT, 'public/katex'))
+      .map((v) => `public/katex/${v}/fonts`)
+      .filter((dir) => existsSync(join(ROOT, dir)))
+  : [];
+const localFontDirs = ['public/fonts', 'scripts/fonts', ...katexFontDirs].filter((dir) => existsSync(join(ROOT, dir)));
 const localFontFiles = localFontDirs.flatMap((dir) =>
   readdirSync(join(ROOT, dir))
     .filter((f) => f.endsWith('.woff2'))
